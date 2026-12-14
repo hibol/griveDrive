@@ -4,6 +4,8 @@ A Linux desktop application that automatically backs up a local folder to **Goog
 
 > **Status: early development.** There is no release yet. The first milestone (technical spikes) is finished; the core library and command-line tool are next.
 
+Website: <https://grive.chez-miette.xyz> (the static pages live in [`site/`](site/)).
+
 ## What it is for
 
 - Back up a folder (for example a data disk) to Google Drive on a daily or weekly schedule.
@@ -19,7 +21,7 @@ Target system: Linux Mint Debian Edition with Cinnamon first, other distribution
 
 The application asks you to sign in to your own Google account through the standard Google OAuth consent screen, using an OAuth client that **you** create in your own Google Cloud project. It reads and writes files in your Google Drive only to perform the backups you configure.
 
-Read the full [Privacy Policy](PRIVACY.md).
+Read the full [Privacy Policy](https://grive.chez-miette.xyz/privacy.html).
 
 The use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
 
