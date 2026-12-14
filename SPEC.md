@@ -254,7 +254,7 @@ Exemple de `status.json` (un objet par job) :
 - Le jeton et le secret ne vivent que dans `rclone.conf` (0600). Ne jamais les écrire dans les journaux ni les afficher.
 
 ### 4.11 Localisation de rclone
-Interface `RcloneLocator` : chercher dans le `PATH`, puis dans un chemin configuré, puis (plus tard) dans un binaire embarqué. Vérifier la version (la version des dépôts Debian est souvent ancienne) et afficher un message clair avec la marche à suivre si elle est trop vieille.
+Interface `RcloneLocator` : chercher dans le `PATH`, puis dans un chemin configuré, puis (plus tard) dans un binaire embarqué. Vérifier la version (la version des dépôts Debian est souvent ancienne). **Version minimale retenue : 1.60.1**, celle que fournissent LMDE 6 et 7 (décision actée après le jalon 0 ; tous les flags utilisés y existent, `docs/spikes.md` §4) et afficher un message clair avec la marche à suivre si elle est trop vieille.
 
 ## 5. Interface
 

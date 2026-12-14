@@ -32,7 +32,7 @@ Tous les essais « local » utilisent le backend `local` de rclone (dossiers tem
 
 1. **`--exclude-caches` n'existe pas.** Le SPEC §4.6 et §4.4 (`exclude_caches`) doivent changer : utiliser `--exclude-if-present CACHEDIR.TAG` (testé, fonctionne). Le flag peut être répété.
 2. **`--max-delete N` supprime N fichiers puis s'arrête** (code 7). Le SPEC §6 (« Bloquée par `--max-delete` ») est inexact : le garde-fou limite les dégâts, il ne les empêche pas. Voir §3.4 pour les options.
-3. **Version minimale de rclone.** LMDE 6 et 7 livrent la 1.60.1. Faut-il viser cette version (elle a tout ce dont le SPEC a besoin, sauf `--exclude-caches`) ou exiger une version récente (installation hors dépôts) ? Voir §4.
+3. **Version minimale de rclone : 1.60.1 (décision actée).** C'est la version fournie par LMDE 6 et 7. Elle a tout ce dont le SPEC a besoin une fois `--exclude-caches` remplacé. Voir §4.
 4. **`rclone config show` affiche les secrets en clair.** L'application ne devra jamais l'appeler ni journaliser sa sortie.
 5. **⏰ Publication du client OAuth, avant le 2026-12-21.** Le client créé le 2026-12-14 est en mode « Testing » (jeton valable environ une semaine). Le bouton « Publish app » est bloqué tant que la page *Branding* ne contient pas : nom, e-mail de support, **URL de page d'accueil** et **URL de politique de confidentialité**. À prévoir : deux pages contrôlées par la personne qui maintient le projet (par exemple dans son dépôt GitHub). Non vérifié : Google contrôle-t-il la propriété du domaine pour une application personnelle non vérifiée ? À inclure dans le guide du client OAuth (jalon 5).
 
