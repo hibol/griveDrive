@@ -223,7 +223,7 @@ La version des dépôts (1.60.1) est donc **la même sur LMDE 6 et 7** et a plus
 
 ### 2.3 Essai réel (client OAuth personnel, compte Google réel)
 
-Lancé avec `spikes/oauth_probe.sh` : les identifiants sont lus depuis le JSON téléchargé de la console Google, le jeton n'est écrit que dans un dossier temporaire privé, et seule sa **forme** est affichée.
+Lancé avec un script jetable `oauth_probe.sh` (supprimé du dépôt ensuite ; récupérable dans le commit `a1c22b7`) : les identifiants sont lus depuis le JSON téléchargé de la console Google, le jeton n'est écrit que dans un dossier temporaire privé, et seule sa **forme** est affichée.
 
 - **Durée :** environ 10 secondes entre l'URL affichée et « Got code » (connexion + consentement).
 - **stderr** (sans `--auth-no-open-browser`, rclone ouvre le navigateur ; le message devient « If your browser doesn't open automatically go to the following link: ... ») :
@@ -266,7 +266,7 @@ Justification : ces cas dépendent d'un état Google difficile à provoquer sur 
 ### Méthode
 
 1. Vérification sans interface : `org.kde.StatusNotifierWatcher` est présent sur le bus D-Bus de session (fourni par `xapp-sn-watcher`), `IsStatusNotifierHostRegistered = true`, et l'applet `xapp-status@cinnamon.org` est active dans le panneau.
-2. Mini-application Tauri 2 (`spikes/tray/`, jetable) : icône, menu, changement d'icône / info-bulle / texte de menu toutes les 3 s, fermeture de fenêtre qui masque la fenêtre. Chaque événement est écrit sur la console.
+2. Mini-application Tauri 2 (dossier `spikes/tray/`, jetable, supprimé du dépôt ensuite ; récupérable dans le commit `a1c22b7`) : icône, menu, changement d'icône / info-bulle / texte de menu toutes les 3 s, fermeture de fenêtre qui masque la fenêtre. Chaque événement est écrit sur la console.
 3. Observation visuelle par la personne qui maintient le projet, croisée avec la console de l'application.
 
 Dépendances de la sonde : crate `tauri` 2 avec les features `tray-icon` et `image-png`, et `tauri-build` 2. Le build complet prend environ 1 minute sur la machine d'essai. Rust 1.100, paquets système `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`.
