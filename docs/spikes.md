@@ -34,7 +34,11 @@ Tous les essais « local » utilisent le backend `local` de rclone (dossiers tem
 2. **`--max-delete N` supprime N fichiers puis s'arrête** (code 7). Le SPEC §6 (« Bloquée par `--max-delete` ») est inexact : le garde-fou limite les dégâts, il ne les empêche pas. Voir §3.4 pour les options.
 3. **Version minimale de rclone : 1.60.1 (décision actée).** C'est la version fournie par LMDE 6 et 7. Elle a tout ce dont le SPEC a besoin une fois `--exclude-caches` remplacé. Voir §4.
 4. **`rclone config show` affiche les secrets en clair.** L'application ne devra jamais l'appeler ni journaliser sa sortie.
-5. **⏰ Publication du client OAuth, avant le 2026-12-21.** Le client créé le 2026-12-14 est en mode « Testing » (jeton valable environ une semaine). Le bouton « Publish app » est bloqué tant que la page *Branding* ne contient pas : nom, e-mail de support, **URL de page d'accueil** et **URL de politique de confidentialité**. **Constaté :** les URL `github.com/...` sont refusées (« the website ... is not registered to you ») : Google exige un domaine vérifié dans Search Console. Solution retenue : pages statiques dans `site/`, publiées par GitHub Pages (workflow `.github/workflows/pages.yml`) sur un sous-domaine du domaine personnel du mainteneur, déjà vérifié. À inclure dans le guide du client OAuth (jalon 5).
+5. **✅ Publication du client OAuth : faite le 2026-12-14** (statut « In production », type Externe, plafond de 100 utilisateurs). Enseignements pour le guide du jalon 5 :
+   - le bouton « Publish app » exige, page *Branding*, nom, e-mail de support, **URL de page d'accueil** et **URL de politique de confidentialité**, sur un **domaine vérifié dans Search Console** (`github.com` est refusé) ;
+   - le scope `drive` est « restreint » : Google affiche ensuite la bannière « Your app requires verification » et la page *Data access* réclame justification, usage des données et **vidéo YouTube**. Ce dossier de **vérification** n'est **pas nécessaire pour publier** ni pour un usage personnel : l'application reste « non vérifiée » (avertissement à la connexion, 100 utilisateurs maximum). Ignorer la bannière ;
+   - la vérification complète (vidéo + audit de sécurité annuel pour un scope restreint) est hors v1. Pour un partage public futur, étudier `drive.file` (scope non sensible, sans vérification lourde) : sonde 5, reportée ;
+   - solution retenue pour les pages : `site/`, publié par GitHub Pages sur un sous-domaine du domaine du mainteneur (DNS chez Cloudflare, enregistrement `CNAME` en « DNS only »).
 
 ---
 
