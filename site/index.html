@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>grive drive</title>
+  <meta name="description" content="A Linux desktop application that automatically backs up a local folder to Google Drive, using rclone and a systemd user timer.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>grive drive</h1>
+  <p>
+    A Linux desktop application that automatically backs up a local folder to
+    <strong>Google Drive</strong>. It does not reimplement the Drive API: it drives
+    <a href="https://rclone.org">rclone</a> and a systemd user timer, so backups keep running even
+    when the application window is closed.
+  </p>
+
+  <p class="note"><strong>Status: early development.</strong> There is no release yet.</p>
+
+  <h2>What it is for</h2>
+  <ul>
+    <li>Back up a folder to Google Drive on a daily or weekly schedule.</li>
+    <li>Choose what to exclude with a folder tree and simple rules, instead of hand-editing rclone filter files.</li>
+    <li>Show the backup state in the system tray, with notifications on errors.</li>
+    <li>Never delete anything on Drive unless the user explicitly chooses the mirror mode.</li>
+  </ul>
+
+  <h2>Google user data and privacy</h2>
+  <p>
+    The application asks you to sign in to your own Google account through the standard Google
+    OAuth consent screen, using an OAuth client that <strong>you</strong> create in your own Google
+    Cloud project. It reads and writes files in your Google Drive only to perform the backups you
+    configure. Your data goes from your computer to your Google Drive and nowhere else.
+  </p>
+  <p>Read the full <a href="privacy.html">Privacy Policy</a>.</p>
+  <p>
+    The use and transfer to any other app of information received from Google APIs will adhere to the
+    <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+    including the Limited Use requirements.
+  </p>
+
+  <h2>Source code and contact</h2>
+  <p>
+    The project is open source: <a href="https://github.com/hibol/griveDrive">github.com/hibol/griveDrive</a>.
+    To report a problem or ask a question, please open an
+    <a href="https://github.com/hibol/griveDrive/issues">issue</a>.
+  </p>
+
+  <footer>grive drive is an independent personal project. It is not affiliated with or endorsed by Google.</footer>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy - grive drive</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <p><a href="./">&larr; grive drive</a></p>
+  <h1>Privacy Policy</h1>
+  <p><em>Last updated: 2026-12-14</em></p>
+
+  <p>
+    &ldquo;grive drive&rdquo; (the application, also called CloudSave while its name is still a working
+    name) is a free, open-source desktop application for Linux, developed by an individual developer.
+    Its source code is published at
+    <a href="https://github.com/hibol/griveDrive">github.com/hibol/griveDrive</a>.
+    This policy explains what happens to your data when you use it.
+  </p>
+
+  <h2>What the application does</h2>
+  <p>
+    grive drive copies a local folder that you choose to a destination folder in <strong>your own
+    Google Drive</strong>, on a schedule that you choose. To do so it asks you to sign in to your
+    Google account and to grant access to Google Drive.
+  </p>
+
+  <h2>Google user data the application accesses</h2>
+  <table>
+    <thead><tr><th>Data</th><th>Why it is needed</th></tr></thead>
+    <tbody>
+      <tr><td>Google OAuth token (access token and refresh token)</td><td>To stay signed in, so scheduled backups can run without asking you to sign in again.</td></tr>
+      <tr><td>Names, sizes, modification times and checksums of files and folders in the destination folder of your Drive</td><td>To detect which local files are new or changed, so only the differences are uploaded.</td></tr>
+      <tr><td>Content of the local files you chose to back up</td><td>To upload it to your Drive.</td></tr>
+      <tr><td>Folder names in your Drive</td><td>To let you pick the destination folder.</td></tr>
+    </tbody>
+  </table>
+  <p>
+    The requested permission is the Google Drive scope
+    <code>https://www.googleapis.com/auth/drive</code>. The application needs to see files that
+    already exist in the destination in order to compare them with your local files. Apart from
+    listing folder names so you can pick the destination, the application only works inside the
+    destination folder you configure. It does not read the content of, modify or delete other files
+    of your Drive, and it never deletes files on Drive unless you explicitly select the
+    &ldquo;mirror&rdquo; mode and confirm it.
+  </p>
+
+  <h2>Where your data goes</h2>
+  <ul>
+    <li><strong>To Google Drive only.</strong> Files are transferred directly from your computer to
+      Google Drive, using the open-source tool <a href="https://rclone.org">rclone</a>, which the
+      application runs on your machine.</li>
+    <li><strong>Nowhere else.</strong> The developer does not operate any server for this
+      application. There is no account, no analytics, no telemetry, no advertising, and no tracking.
+      Your files, your file names and your Google credentials are never sent to the developer or to
+      any third party.</li>
+    <li>The developer cannot see your Google account, your token or your files.</li>
+  </ul>
+
+  <h2>How your data is stored on your computer</h2>
+  <ul>
+    <li>The OAuth token and the OAuth client credentials are stored <strong>only</strong> in a
+      configuration file on your computer, in the application&rsquo;s own directory
+      (<code>~/.config/&lt;application&gt;/rclone.conf</code>), readable only by your user account
+      (permissions <code>0600</code>).</li>
+    <li>They are never written to log files, error messages or the user interface.</li>
+    <li>Backup state and logs are stored locally, in your user directory, and contain file names and
+      error messages but no credentials.</li>
+  </ul>
+
+  <h2>Limited Use</h2>
+  <p>
+    The use and transfer to any other app of information received from Google APIs will adhere to the
+    <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+    including the Limited Use requirements. In particular, information received from Google APIs is
+    used only to provide the backup feature described above. It is not used for advertising, not
+    sold, not shared with others, and not read by humans.
+  </p>
+
+  <h2>Your choices and how to delete your data</h2>
+  <ul>
+    <li><strong>Revoke access at any time</strong> at
+      <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
+      After that, the stored token stops working.</li>
+    <li><strong>Delete the local credentials</strong> by deleting the application&rsquo;s
+      <code>rclone.conf</code> file, or by uninstalling the application and removing its
+      configuration directory.</li>
+    <li><strong>Files already uploaded</strong> stay in your Google Drive until you delete them
+      yourself in Google Drive; the application does not delete them (except in the explicit mirror
+      mode).</li>
+  </ul>
+
+  <h2>Children</h2>
+  <p>The application is not directed to children.</p>
+
+  <h2>Changes to this policy</h2>
+  <p>
+    If this policy changes, the new version will be published on this page with an updated date. The
+    history of changes is visible in the
+    <a href="https://github.com/hibol/griveDrive/commits/main/site/privacy.html">repository</a>.
+  </p>
+
+  <h2>Contact</h2>
+  <p>Please open an issue at <a href="https://github.com/hibol/griveDrive/issues">github.com/hibol/griveDrive/issues</a>.</p>
+</body>
+</html>
