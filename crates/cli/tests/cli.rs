@@ -47,12 +47,26 @@ impl Sandbox {
     }
 
     fn cli(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_cloudsave-cli"))
-            .args(args)
-            .env("XDG_CONFIG_HOME", self.path("config"))
-            .env("XDG_STATE_HOME", self.path("state"))
+        self.command(args).output().unwrap()
+    }
+
+    /// Same, on a machine where `systemctl` does not exist: the `PATH` points
+    /// to an empty folder. (rclone is not needed by the commands tested this way.)
+    fn cli_without_systemd(&self, args: &[&str]) -> Output {
+        std::fs::create_dir_all(self.path("empty-bin")).unwrap();
+        self.command(args)
+            .env("PATH", self.path("empty-bin"))
             .output()
             .unwrap()
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_cloudsave-cli"));
+        command
+            .args(args)
+            .env("XDG_CONFIG_HOME", self.path("config"))
+            .env("XDG_STATE_HOME", self.path("state"));
+        command
     }
 }
 
@@ -179,4 +193,36 @@ fn status_without_any_run_says_so() {
     let output = sandbox.cli(&["status"]);
     assert!(output.status.success());
     assert!(stdout(&output).contains("no job has run yet"));
+}
+
+#[test]
+fn without_systemd_the_schedule_command_says_so_and_writes_nothing() {
+    let Some(sandbox) = Sandbox::new() else {
+        return;
+    };
+    sandbox.write_config();
+    let output = sandbox.cli_without_systemd(&["schedule", "apply"]);
+    assert_eq!(output.status.code(), Some(2));
+    let message = stderr(&output);
+    assert!(message.contains("systemd is not available"), "{message}");
+    assert!(
+        !sandbox.path("config/systemd").exists(),
+        "no unit may be written when systemd cannot be used"
+    );
+}
+
+#[test]
+fn status_still_works_without_systemd_and_leaves_next_run_empty() {
+    let Some(sandbox) = Sandbox::new() else {
+        return;
+    };
+    sandbox.write_config();
+    fs::write(sandbox.path("src/a.txt"), "x").unwrap();
+    assert!(sandbox.cli(&["run", "demo"]).status.success());
+
+    let output = sandbox.cli_without_systemd(&["status", "--json"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["jobs"]["demo"]["state"], "ok");
+    assert!(json["jobs"]["demo"]["next_run"].is_null());
 }
