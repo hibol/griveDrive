@@ -32,6 +32,23 @@ pub enum RunState {
     Interrupted,
 }
 
+impl RunState {
+    /// The same name as in `status.json` (`quota_deferred`...), for messages.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            RunState::Idle => "idle",
+            RunState::Running => "running",
+            RunState::Ok => "ok",
+            RunState::Warning => "warning",
+            RunState::Error => "error",
+            RunState::Paused => "paused",
+            RunState::Offline => "offline",
+            RunState::QuotaDeferred => "quota_deferred",
+            RunState::Interrupted => "interrupted",
+        }
+    }
+}
+
 /// Why a run failed, in a form the interface can translate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -199,6 +216,24 @@ mod tests {
     fn serializes_states_in_snake_case() {
         let json = serde_json::to_string(&RunState::QuotaDeferred).unwrap();
         assert_eq!(json, "\"quota_deferred\"");
+    }
+
+    #[test]
+    fn as_str_matches_the_serialized_name() {
+        for state in [
+            RunState::Idle,
+            RunState::Running,
+            RunState::Ok,
+            RunState::Warning,
+            RunState::Error,
+            RunState::Paused,
+            RunState::Offline,
+            RunState::QuotaDeferred,
+            RunState::Interrupted,
+        ] {
+            let json = serde_json::to_string(&state).unwrap();
+            assert_eq!(json, format!("\"{}\"", state.as_str()));
+        }
     }
 
     #[test]
