@@ -12,9 +12,33 @@ use crate::fsutil::write_atomic;
 use crate::jobs::Job;
 use crate::paths::AppPaths;
 
+/// Language of the desktop interface. English unless the user chooses
+/// otherwise: the system language is deliberately not consulted.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    En,
+    Fr,
+}
+
+impl Language {
+    /// The code used by the frontend (`en`, `fr`).
+    pub fn code(&self) -> &'static str {
+        match self {
+            Language::En => "en",
+            Language::Fr => "fr",
+        }
+    }
+}
+
 /// Application-wide settings (`[settings]` in `config.toml`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
+    /// Interface language (`"en"` or `"fr"`).
+    #[serde(default)]
+    pub language: Language,
+
     /// Where to find rclone when it is not in the `PATH`.
     /// (TOML has no "null": an absent value is simply left out of the file.)
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -235,5 +259,15 @@ destination = "Backup"
         let before = fs::read_to_string(paths.config_file()).unwrap();
         assert!(config.save(&paths).is_err());
         assert_eq!(fs::read_to_string(paths.config_file()).unwrap(), before);
+    }
+
+    #[test]
+    fn language_defaults_to_english_and_accepts_french() {
+        let config: Config = toml::from_str("").unwrap();
+        assert_eq!(config.settings.language, Language::En);
+        let config: Config = toml::from_str("[settings]\nlanguage = \"fr\"\n").unwrap();
+        assert_eq!(config.settings.language, Language::Fr);
+        assert_eq!(config.settings.language.code(), "fr");
+        assert!(toml::from_str::<Config>("[settings]\nlanguage = \"de\"\n").is_err());
     }
 }

@@ -4,14 +4,17 @@
 
 pub mod app;
 pub mod auth;
+pub mod autostart;
 pub mod config;
 pub mod error;
 pub mod filters;
 pub mod fsutil;
 pub mod jobs;
+pub mod launcher;
 pub mod lock;
 pub mod network;
 pub mod outcome;
+pub mod overview;
 pub mod paths;
 pub mod rclone;
 pub mod runlog;

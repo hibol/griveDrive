@@ -12,7 +12,7 @@ pub fn retry_while_text_file_busy<T>(mut attempt: impl FnMut() -> Result<T>) -> 
     let mut retries_left = 100;
     loop {
         match attempt() {
-            Err(Error::Io { source, .. })
+            Err(Error::Io { source, .. } | Error::Launch { source, .. })
                 if source.kind() == std::io::ErrorKind::ExecutableFileBusy && retries_left > 0 =>
             {
                 retries_left -= 1;

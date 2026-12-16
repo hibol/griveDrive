@@ -57,6 +57,17 @@ pub enum Error {
     #[error("systemd: {0}")]
     Systemd(String),
 
+    /// The autostart entry could not be written, or was refused for safety.
+    #[error("autostart: {0}")]
+    Autostart(String),
+
+    /// A backup could not be started from the application.
+    #[error("cannot start {program}: {source}")]
+    Launch {
+        program: String,
+        source: std::io::Error,
+    },
+
     /// Connecting to the Google account failed. The message never holds a secret.
     #[error("authorization failed: {0}")]
     Auth(String),

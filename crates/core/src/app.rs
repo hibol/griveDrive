@@ -6,3 +6,9 @@
 
 /// Name used for XDG directories (`~/.config/<APP_NAME>/`) and systemd units.
 pub const APP_NAME: &str = "cloudsave";
+
+/// Name shown to people (window title, tray, menu entries).
+pub const APP_DISPLAY_NAME: &str = "CloudSave";
+
+/// File name of the command-line program that systemd starts.
+pub const CLI_BINARY_NAME: &str = "cloudsave-cli";

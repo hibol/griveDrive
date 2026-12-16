@@ -65,6 +65,13 @@ impl AppPaths {
         self.config_root.join("systemd").join("user")
     }
 
+    /// `~/.config/autostart/<app>.desktop`: starts the application at login.
+    pub fn autostart_file(&self) -> PathBuf {
+        self.config_root
+            .join("autostart")
+            .join(format!("{APP_NAME}.desktop"))
+    }
+
     /// `config.toml`: jobs and settings.
     pub fn config_file(&self) -> PathBuf {
         self.config_dir.join("config.toml")
