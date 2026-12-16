@@ -2,7 +2,7 @@
 
 A Linux desktop application that automatically backs up a local folder to **Google Drive**. It does not reimplement the Drive API: it drives [rclone](https://rclone.org) and a systemd user timer, so backups keep running even when the application window is closed.
 
-> **Status: early development.** There is no release yet. The first milestone (technical spikes) is finished; the core library and command-line tool are next.
+> **Status: early development.** There is no release yet. Milestones 0 (technical spikes) and 1 (core library and `cloudsave-cli`) are finished; scheduling with systemd is next. The command line already works against rclone; there is no desktop window yet.
 
 Website: <https://grive.chez-miette.xyz> (the static pages live in [`site/`](site/)).
 
@@ -28,7 +28,8 @@ The use and transfer to any other app of information received from Google APIs w
 ## Documentation
 
 - [SPEC.md](SPEC.md): the product and architecture specification (in French).
-- [docs/spikes.md](docs/spikes.md): results of the milestone 0 technical probes (in French).
+- [docs/spikes.md](docs/spikes.md): results of the technical probes and what is still unverified against a real Drive account (in French).
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): code organisation, how a run works, and a Rust glossary.
 
 ## Contact and issues
 

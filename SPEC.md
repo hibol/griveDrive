@@ -92,11 +92,13 @@ cloudsave/
 │   └── cli/                   # binaire `cloudsave-cli` : run, status, dry-run, version
 ├── src-tauri/                 # application Tauri (dépend de `core`)
 ├── src/                       # frontend Vue 3 + TS
-├── tests/                     # tests d'intégration (backend rclone « local »)
+├── tests/                     # (voir note) tests d'intégration (backend rclone « local »)
 ├── packaging/                 # .deb, fichier .desktop, icônes
 ├── SPEC.md
 └── CLAUDE.md
 ```
+
+> **Note (jalon 1).** Dans un workspace Cargo « virtuel », un dossier `tests/` à la racine n'est rattaché à aucun paquet et ne serait pas compilé. Les tests d'intégration vivent donc dans `crates/core/tests/` (pipeline complet) et `crates/cli/tests/` (le binaire lui-même). Le dossier `tests/` racine n'est pas créé.
 
 ### 4.3 Fichiers et emplacements (XDG)
 | Rôle | Chemin |
@@ -106,7 +108,7 @@ cloudsave/
 | Filtres générés (invisibles pour l'utilisateur) | `~/.local/state/cloudsave/jobs/<id>.filter` |
 | État courant | `~/.local/state/cloudsave/status.json` |
 | Journaux | `~/.local/state/cloudsave/logs/<id>-<date>.log` (rotation) |
-| Verrous | `~/.local/state/cloudsave/<id>.lock` |
+| Verrous | `~/.local/state/cloudsave/<id>.lock` (un par job) et `status.lock` (protège les mises à jour de `status.json`) |
 | Unités systemd | `~/.config/systemd/user/cloudsave-<id>.{service,timer}` |
 | Démarrage automatique | `~/.config/autostart/cloudsave.desktop` |
 
@@ -124,6 +126,7 @@ mode = "copy"                     # "copy" | "sync"
 enabled = true
 paused = false
 profile = "normal"                # "prudent" | "normal" | "rapide"
+max_delete = 100                  # mode sync seulement : --max-delete
 
 [jobs.schedule]
 frequency = "daily"               # "daily" | "weekly"
@@ -140,6 +143,8 @@ exclude_caches = true             # traduit en --exclude-if-present CACHEDIR.TAG
 ```
 Le modèle doit permettre plusieurs jobs dès la v1, même si l'interface commence simple.
 
+Réglages globaux (table `[settings]`, facultative) : `rclone_path` (chemin de rclone quand il n'est pas dans le `PATH`). `global_patterns` accepte des motifs glob rclone (`node_modules`, `*.tmp`) ; voir §4.7.
+
 ### 4.5 Le binaire `cloudsave-cli run <job-id>`
 Appelé par systemd, ou par l'application pour « Sauvegarder maintenant ». Étapes :
 1. Prendre le verrou du job (`flock`). S'il est déjà pris : sortir sans erreur (« déjà en cours »).
@@ -151,7 +156,8 @@ Appelé par systemd, ou par l'application pour « Sauvegarder maintenant ». Ét
    - option `skip_on_metered` : vérifier la connexion facturée au volume.
 4. Régénérer le fichier de filtres à partir de la config.
 5. Construire la commande rclone **comme tableau d'arguments, jamais via un shell**.
-6. Lancer rclone avec `--use-json-log` et des statistiques périodiques ; écrire l'avancement dans `status.json` (écriture atomique : fichier temporaire puis `rename`).
+6. Lancer rclone avec `--use-json-log` et des statistiques périodiques ; **lire son stderr ligne par ligne** (pas de `--log-file` : voir §4.6), le recopier dans notre journal (secrets masqués) et écrire l'avancement dans `status.json` (écriture atomique : fichier temporaire puis `rename`, sous le verrou `status.lock` car plusieurs jobs peuvent tourner en parallèle).
+   Le test réseau est omis pour un remote de type `local` (utilisé par les tests ; type lu avec `rclone listremotes --long`, jamais `config show`).
 7. À la fin, traduire le code de sortie et les messages en un état final et mettre à jour `status.json`. Le code seul ne suffit pas : le code 1 couvre aussi bien un fichier illisible (`warning`) qu'un remote inconnu (`error`). Lire la **dernière** ligne `stats` du log JSON et distinguer les erreurs par fichier des erreurs globales. Le log peut contenir des lignes qui ne sont pas du JSON (le message fatal final) : les ignorer sans planter (`docs/spikes.md` §3.2).
 
 ### 4.6 Commande rclone générée (référence)
@@ -167,9 +173,9 @@ rclone copy <source> <remote>:<destination>
   --drive-chunk-size 32M
   --drive-stop-on-upload-limit
   --retries 5 --low-level-retries 20
-  --use-json-log --stats 5s
-  --log-file <log>  --log-level INFO
+  --use-json-log --stats 5s --log-level INFO
 ```
+Il n'y a **pas** de `--log-file` : sans lui, rclone écrit son journal JSON sur stderr (stdout reste vide, vérifié au jalon 1). Le programme lit ce flux en direct, ce qui donne la progression sans relire un fichier en cours d'écriture et garde les lignes non-JSON dans l'ordre ; il écrit lui-même `logs/<id>-<date>.log`.
 Profils de débit :
 
 | Profil | transfers | checkers | tpslimit | pacer-min-sleep |
@@ -184,7 +190,7 @@ En mode `sync`, ajouter `--max-delete <N>` (valeur configurable, 100 par défaut
 
 ### 4.7 Génération du fichier de filtres
 - Une règle par ligne : `- /chemin/relatif/**` pour chaque dossier exclu (ancré à la racine de la source par le `/` initial).
-- Les motifs globaux (`node_modules`, etc.) s'appliquent à toute profondeur.
+- Les motifs globaux (`node_modules`, `*.tmp`, etc.) s'appliquent à toute profondeur et sont des globs rclone passés tels quels. **Chaque motif produit deux règles** : `- motif` et `- motif/**`. Une règle `- node_modules` seule n'exclut pas le contenu du dossier (constaté au jalon 1). Un motif terminé par `/` (`build/`) ne vise que les dossiers.
 - **Échapper** les caractères spéciaux de glob dans les noms réels de dossiers : `* ? [ ] { } \`.
 - Tester avec des noms contenant espaces, accents, crochets et astérisques.
 - Le fichier est un détail interne : jamais montré ni édité par l'utilisateur.
@@ -242,7 +248,13 @@ Exemple de `status.json` (un objet par job) :
   }
 }
 ```
-États : `idle`, `running`, `ok`, `warning` (terminé avec fichiers en erreur), `error`, `paused`, `offline`, `quota_deferred` (limite journalière atteinte, reprise au prochain passage).
+États : `idle`, `running`, `ok`, `warning` (terminé avec fichiers en erreur), `error`, `paused`, `offline`, `quota_deferred` (limite journalière atteinte, reprise au prochain passage), `interrupted` (arrêté par un signal, ou processus disparu).
+
+Précisions apportées au jalon 1 :
+- `last_error` est un objet `{ "kind": "token_expired", "message": "..." }`. `kind` (`source_unavailable`, `rclone_unavailable`, `remote_config`, `token_expired`, `max_delete`, `rclone`, `internal`) est stable et sert à traduire le message dans l'interface.
+- `next_run` n'est **jamais** écrit par le CLI (il ne le connaît pas) : l'application le complète à partir de `systemctl list-timers` (jalon 2/3).
+- Un job affiché `running` dont le verrou n'est plus tenu (processus tué, coupure de courant) est lu comme `interrupted` (`StatusStore::read_effective`).
+- Plusieurs processus réécrivent le même fichier : chaque mise à jour se fait sous `status.lock`.
 
 ### 4.10 Connexion Google
 - Utiliser le flux OAuth de rclone (navigateur + redirection locale). Claude Code doit **vérifier dans la documentation rclone** la meilleure façon de le piloter sans terminal (par exemple `rclone authorize` suivi de `rclone config create ... token=...`).
@@ -252,6 +264,7 @@ Exemple de `status.json` (un objet par job) :
 - Pour passer le client en « production », Google exige (page *Branding*) un nom, un e-mail de support, une **URL de page d'accueil** et une **URL de politique de confidentialité**, toutes deux sur un **domaine dont la personne est propriétaire vérifié** dans Google Search Console (`github.com` est refusé). Le guide doit le prévoir ; pour ce projet, les pages sont dans `site/` et servies par GitHub Pages sur un sous-domaine du domaine personnel du mainteneur. Le scope `drive` étant « restreint », un projet publié reste **non vérifié** (avertissement à la connexion, 100 utilisateurs maximum) : suffisant pour l'usage personnel de la v1 ; la vérification Google (vidéo, audit de sécurité) est hors v1. Sans publication, l'erreur `403 access_denied` apparaît si le compte n'est pas déclaré testeur.
 - Détecter un jeton expiré ou révoqué (`invalid_grant`) et proposer « Se reconnecter » sans perdre le reste de la configuration.
 - Le jeton et le secret ne vivent que dans `rclone.conf` (0600). Ne jamais les écrire dans les journaux ni les afficher.
+- **Mise en œuvre (jalon 1, `core::auth`)** : `rclone authorize drive --auth-no-open-browser` reçoit `client_id` et `client_secret` par les variables d'environnement `RCLONE_DRIVE_CLIENT_ID` / `RCLONE_DRIVE_CLIENT_SECRET` (vérifié : rclone utilise bien ce client), donc **jamais en argument** (visible dans `ps`). Le remote est écrit directement dans notre `rclone.conf` (0600, autres sections conservées) plutôt que par `rclone config create`, qui exigerait le secret en argument. Délai maximum de 5 minutes et annulation possibles. `check_connection` utilise `rclone about`.
 
 ### 4.11 Localisation de rclone
 Interface `RcloneLocator` : chercher dans le `PATH`, puis dans un chemin configuré, puis (plus tard) dans un binaire embarqué. Vérifier la version (la version des dépôts Debian est souvent ancienne). **Version minimale retenue : 1.60.1**, celle que fournissent LMDE 6 et 7 (décision actée après le jalon 0 ; tous les flags utilisés y existent, `docs/spikes.md` §4) et afficher un message clair avec la marche à suivre si elle est trop vieille.
@@ -328,7 +341,7 @@ Interface `RcloneLocator` : chercher dans le `PATH`, puis dans un chemin configu
 ## 9. Jalons proposés
 
 0. **Sondes** (terminé, voir `docs/spikes.md`) (courtes, jetables) : icône de barre système Tauri sous Cinnamon ; pilotage du flux OAuth de rclone sans terminal ; lecture du JSON de statistiques de rclone ; version de rclone dans les dépôts LMDE. Consigner les résultats dans `docs/spikes.md`.
-1. **Cœur + CLI** : config, filtres, construction de commande, `cloudsave-cli run` / `dry-run`, tests avec le backend `local`.
+1. **Cœur + CLI** (terminé, voir « Jalon 1 » dans `docs/ARCHITECTURE.md` et `docs/spikes.md`) : config, filtres, construction de commande, `cloudsave-cli run` / `dry-run` / `status`, tests avec le backend `local`, et `core::auth`. Reste à valider avec un vrai compte : voir la liste « Non vérifié » de `docs/spikes.md`.
 2. **Planification** : `SystemdScheduler`, génération et activation des unités, lecture de la prochaine échéance.
 3. **Coquille Tauri** : fenêtre minimale, icône de barre système, lecture de `status.json`, instance unique, démarrage automatique.
 4. **Interface complète** : assistant, tableau de bord, arbre d'exclusions, navigateur Drive, journal, réglages, i18n.

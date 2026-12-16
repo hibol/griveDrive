@@ -307,6 +307,34 @@ Le SPEC §5.1 est réalisable sous Cinnamon tel quel, **sans repli** : pas besoi
 
 ---
 
+## Compléments du jalon 1
+
+Constatations faites en écrivant le code (rclone 1.60.1, backend `local` sauf mention). Ce sont des **faits observés**, pas des hypothèses.
+
+| Sujet | Constat |
+|---|---|
+| Journal sans `--log-file` | stdout reste **vide** ; tout le journal JSON sort sur stderr. Le message fatal final y est aussi, en texte brut avec horodatage (`2026/12/16 10:17:38 Failed to copy: ...`). Le CLI lit donc stderr (SPEC §4.6). |
+| Lignes d'aperçu (`--dry-run`) | `{"level":"warning","msg":"Skipped copy as --dry-run is set (size 6)","object":"a.txt","size":6,"skipped":"copy"}` ; `"skipped":"delete"` pour les suppressions en `sync`. Les champs `skipped`, `object` et `size` suffisent, il ne faut pas lire `msg`. |
+| Erreur par fichier | `{"level":"error","msg":"Failed to copy: ...permission denied","object":"secret.txt"}` : le champ `object` distingue l'erreur par fichier. Une ligne `"Attempt 1/1 failed with 1 errors..."` (niveau error, sans `object`) la suit : **ne pas** la compter comme erreur globale. |
+| `- node_modules` ne suffit pas | Une règle de filtre `- node_modules` n'exclut **pas** le contenu du dossier (les fichiers sont envoyés). Il faut `- node_modules/**` en plus. Corrigé : deux règles par motif global (SPEC §4.7). Découvert par les tests de pipeline. |
+| Noms « limites » | Dossiers `trailing ` (espace final), ` leading`, `.hidden`, `#hash`, `; semi`, `-dash` : tous exclus correctement par `- /<nom>/**`. |
+| `rclone listremotes --long` | Affiche `nom:  type` sans aucun secret (testé avec un `client_secret` factice). Sert à connaître le type d'un remote (`local` ne demande pas de réseau). `rclone config show` et `config dump` restent interdits. |
+| `rclone authorize` et variables d'environnement | `RCLONE_DRIVE_CLIENT_ID` / `RCLONE_DRIVE_CLIENT_SECRET` sont pris en compte (vérifié sans contacter Google : le lien local répond par un `302` dont l'en-tête `Location` contient le `client_id` de l'environnement). Le secret n'a donc pas à passer en argument. Réponse à la réserve de §2.2. |
+| `flock` et `fork` | Un verrou `flock` est lié au fichier ouvert, et un `fork` en duplique le descripteur. Dans un programme à plusieurs threads, un autre thread qui lance un sous-processus fait paraître le verrou encore tenu quelques millisecondes après sa libération. Sans effet sur le CLI (un seul thread, descripteurs « close-on-exec »), mais cela a rendu les tests intermittents : ils attendent désormais brièvement. À garder en tête pour l'application Tauri (multi-threads). |
+| « Text file busy » | Même cause pour l'exécution d'un script fraîchement écrit dans un test : `ETXTBSY`. Les tests concernés réessaient. |
+
+### Non vérifié avec un vrai compte Google (à couvrir au test manuel guidé)
+
+Ces points n'ont pas pu être testés en local. Le code est écrit d'après la documentation de rclone et les tests utilisent des lignes **fabriquées** (indiquées comme telles dans les tests).
+
+- **Message de la limite d'envoi journalière** (750 Go). `core::outcome` classe `quota_deferred` un code 7 dont le texte contient `uploadLimitExceeded`, `upload limit`, `rateLimitExceeded` ou `rate limit exceeded`. Raisonnement : avec `--drive-stop-on-upload-limit`, seule la limite journalière rend l'erreur fatale (code 7) ; les limites ordinaires sont réessayées par rclone. **À confirmer.**
+- **Message d'un jeton expiré ou révoqué.** Détecté par `invalid_grant`, `maybe it has expired` ou `config reconnect` (`TOKEN_MARKERS`). **À confirmer** (`rclone about` avec un jeton révoqué).
+- **Appel réel à Drive** avec le `rclone.conf` écrit par `core::auth::write_remote` (le format INI écrit à la main a été comparé à celui de `rclone config create`, pas encore exercé contre Google).
+- **Test de connexion** : `rclone about <remote>:` comme preuve que le jeton fonctionne, et comportement réel si l'onglet de consentement est fermé (le délai maximum de 5 minutes est testé avec un faux rclone).
+- **Coût de l'aperçu** : un `dry-run` sur Drive fait un listage complet ; coût en requêtes non mesuré.
+- **Perte de réseau en cours d'exécution** : classée `error`/`warning` selon les erreurs rclone, pas `offline` (seul le test préalable produit `offline`).
+- **`skip_on_metered`** : le champ existe dans la config mais n'est pas encore appliqué (prévu au jalon 2, avec les conditions du timer).
+
 ## Reproduire les essais
 
 Les essais locaux n'ont besoin que de rclone. Dans un dossier temporaire :
