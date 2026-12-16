@@ -105,6 +105,27 @@ mod tests {
         path
     }
 
+    /// `Rclone::check`, retried while Linux answers "Text file busy".
+    ///
+    /// That error is a test-only race: another test thread forked while our
+    /// freshly written script was still open for writing. It resolves itself
+    /// within milliseconds.
+    fn check_retrying(binary: PathBuf) -> Result<Rclone> {
+        let mut attempts_left = 50;
+        loop {
+            match Rclone::check(binary.clone()) {
+                Err(Error::Io { source, .. })
+                    if source.kind() == std::io::ErrorKind::ExecutableFileBusy
+                        && attempts_left > 0 =>
+                {
+                    attempts_left -= 1;
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+                other => return other,
+            }
+        }
+    }
+
     #[test]
     fn finds_rclone_in_path_and_skips_non_executables() {
         let first = tempfile::tempdir().unwrap();
@@ -147,7 +168,7 @@ mod tests {
     fn accepts_a_recent_enough_binary() {
         let dir = tempfile::tempdir().unwrap();
         let binary = fake_rclone(dir.path(), "echo 'rclone v1.70.0'");
-        let rclone = Rclone::check(binary).unwrap();
+        let rclone = check_retrying(binary).unwrap();
         assert_eq!(rclone.version.to_string(), "1.70.0");
     }
 
@@ -155,7 +176,7 @@ mod tests {
     fn rejects_an_old_binary_with_a_helpful_message() {
         let dir = tempfile::tempdir().unwrap();
         let binary = fake_rclone(dir.path(), "echo 'rclone v1.50.0'");
-        let message = Rclone::check(binary).unwrap_err().to_string();
+        let message = check_retrying(binary).unwrap_err().to_string();
         assert!(
             message.contains("1.50.0") && message.contains("1.60.1"),
             "{message}"
@@ -168,7 +189,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let binary = fake_rclone(dir.path(), "echo 'hello'");
         assert!(matches!(
-            Rclone::check(binary),
+            check_retrying(binary),
             Err(Error::RcloneUnusable { .. })
         ));
     }
