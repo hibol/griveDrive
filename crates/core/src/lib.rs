@@ -3,6 +3,7 @@
 //! belongs anywhere else (CLAUDE.md, principle 1).
 
 pub mod app;
+pub mod config;
 pub mod error;
 pub mod filters;
 pub mod fsutil;
