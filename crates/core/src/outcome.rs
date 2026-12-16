@@ -119,7 +119,8 @@ pub struct Outcome {
 // UNVERIFIED against a real Drive account: Google does not document these
 // messages (docs/spikes.md §3.2). They come from rclone's documentation and
 // must be confirmed during the guided manual test (SPEC.md §8.1).
-const TOKEN_MARKERS: [&str; 3] = ["invalid_grant", "maybe it has expired", "config reconnect"];
+pub(crate) const TOKEN_MARKERS: [&str; 3] =
+    ["invalid_grant", "maybe it has expired", "config reconnect"];
 const QUOTA_MARKERS: [&str; 4] = [
     "uploadlimitexceeded",
     "upload limit",

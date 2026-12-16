@@ -4,6 +4,13 @@
 //! one very useful property: when the process dies for any reason (crash,
 //! SIGKILL, power cut) the system releases the lock. So "the lock is held"
 //! really means "a process is alive and running this job".
+//!
+//! One subtlety: a `flock` belongs to the *open file*, and a `fork` duplicates
+//! it. If a multi-threaded program forks at the wrong moment, the child keeps
+//! the lock alive for the few milliseconds before it runs `exec` (which closes
+//! our file, because Rust opens files "close on exec"). The CLI is not
+//! affected: it is single-threaded and starts rclone after taking the lock.
+//! Multi-threaded tests are, so they wait briefly instead of checking once.
 
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::Path;
@@ -111,7 +118,15 @@ mod tests {
         let paths = test_paths(dir.path());
         let lock = JobLock::try_acquire(&paths, "data").unwrap().unwrap();
         drop(lock);
-        assert!(!JobLock::is_held(&paths, "data").unwrap());
-        assert!(JobLock::try_acquire(&paths, "data").unwrap().is_some());
+        // See the module comment: a concurrent fork can delay the release.
+        let mut released = false;
+        for _ in 0..100 {
+            if !JobLock::is_held(&paths, "data").unwrap() {
+                released = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(released, "the lock was not released after drop");
     }
 }

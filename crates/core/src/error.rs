@@ -49,6 +49,10 @@ pub enum Error {
     #[error("{path} does not look like a working rclone (unreadable 'version' output)")]
     RcloneUnusable { path: PathBuf },
 
+    /// Connecting to the Google account failed. The message never holds a secret.
+    #[error("authorization failed: {0}")]
+    Auth(String),
+
     /// Neither XDG variables nor `$HOME` allow us to find the user directories.
     #[error(
         "cannot find the home directory: neither {xdg_var} nor HOME is set to an absolute path"

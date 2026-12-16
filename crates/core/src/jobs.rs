@@ -203,7 +203,7 @@ pub fn validate_id(id: &str) -> Result<()> {
 
 /// A remote name is glued to the destination as `name:path`. It must not
 /// contain `:` and must not start with `-` (rclone would read it as a flag).
-fn validate_remote_name(name: &str) -> std::result::Result<(), String> {
+pub fn validate_remote_name(name: &str) -> std::result::Result<(), String> {
     let ok_chars = name
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '+' | '@' | '-'));

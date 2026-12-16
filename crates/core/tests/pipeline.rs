@@ -95,7 +95,24 @@ impl Env {
         self.run_with_network(job, kind, true)
     }
 
+    /// Like `run`, but tolerates the lock still looking taken just after the
+    /// previous run of the same test: a `flock` is shared with any child
+    /// process forked by *another test thread* until that child calls `exec`
+    /// (see the comment in `src/lock.rs`). The real CLI is single-threaded and
+    /// never sees this.
     fn run_with_network(&self, job: &Job, kind: RunKind, online: bool) -> RunResult {
+        for _ in 0..100 {
+            let result = self.run_once(job, kind, online);
+            if !matches!(result, RunResult::AlreadyRunning) {
+                return result;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        panic!("the job stayed locked for 2 seconds");
+    }
+
+    /// One attempt, no waiting.
+    fn run_once(&self, job: &Job, kind: RunKind, online: bool) -> RunResult {
         let locator = PathLocator::from_env(None);
         let network = FakeNetwork(online);
         let ctx = RunContext {
@@ -467,18 +484,20 @@ fn paused_and_disabled_jobs_do_not_run() {
 
     let mut paused = env.job(Mode::Copy);
     paused.paused = true;
-    assert!(matches!(
-        env.run(&paused, RunKind::Real),
-        RunResult::NotRun(NotRunReason::Paused)
-    ));
+    let result = env.run(&paused, RunKind::Real);
+    assert!(
+        matches!(result, RunResult::NotRun(NotRunReason::Paused)),
+        "{result:?}"
+    );
     assert_eq!(env.state(), RunState::Paused);
 
     let mut disabled = env.job(Mode::Copy);
     disabled.enabled = false;
-    assert!(matches!(
-        env.run(&disabled, RunKind::Real),
-        RunResult::NotRun(NotRunReason::Disabled)
-    ));
+    let result = env.run(&disabled, RunKind::Real);
+    assert!(
+        matches!(result, RunResult::NotRun(NotRunReason::Disabled)),
+        "{result:?}"
+    );
     assert!(files_in(&env.dst).is_empty());
 }
 
@@ -487,7 +506,7 @@ fn a_second_run_of_the_same_job_leaves_quietly() {
     let Some(env) = env() else { return };
     write(&env.src.join("a.txt"), "x");
     let _held = JobLock::try_acquire(&env.paths, "test").unwrap().unwrap();
-    let result = env.run(&env.job(Mode::Copy), RunKind::Real);
+    let result = env.run_once(&env.job(Mode::Copy), RunKind::Real, true);
     assert!(matches!(result, RunResult::AlreadyRunning));
     assert_eq!(result.exit_code(), 0);
     assert!(files_in(&env.dst).is_empty());

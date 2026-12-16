@@ -128,25 +128,8 @@ mod tests {
         path
     }
 
-    /// `Rclone::check`, retried while Linux answers "Text file busy".
-    ///
-    /// That error is a test-only race: another test thread forked while our
-    /// freshly written script was still open for writing. It resolves itself
-    /// within milliseconds.
     fn check_retrying(binary: PathBuf) -> Result<Rclone> {
-        let mut attempts_left = 50;
-        loop {
-            match Rclone::check(binary.clone()) {
-                Err(Error::Io { source, .. })
-                    if source.kind() == std::io::ErrorKind::ExecutableFileBusy
-                        && attempts_left > 0 =>
-                {
-                    attempts_left -= 1;
-                    std::thread::sleep(std::time::Duration::from_millis(20));
-                }
-                other => return other,
-            }
-        }
+        crate::testutil::retry_while_text_file_busy(|| Rclone::check(binary.clone()))
     }
 
     #[test]

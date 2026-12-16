@@ -3,6 +3,7 @@
 //! belongs anywhere else (CLAUDE.md, principle 1).
 
 pub mod app;
+pub mod auth;
 pub mod config;
 pub mod error;
 pub mod filters;
@@ -18,3 +19,6 @@ pub mod runner;
 pub mod status;
 
 pub use error::{Error, Result};
+
+#[cfg(test)]
+mod testutil;
