@@ -65,11 +65,25 @@ pub fn build_filter_file(exclude: &Exclude) -> String {
         }
     }
 
-    // Global patterns are rclone globs given by the user, used as they are, so
-    // that `*.tmp` works. Without a leading '/' they match at any depth.
+    // Global patterns are rclone globs given by the user, so `*.tmp` works.
+    // Without a leading '/' they match at any depth.
+    //
+    // A bare `- node_modules` only matches the name itself: the files *inside*
+    // that folder would still be sent (found by the pipeline tests). So every
+    // pattern produces two rules, "the thing" and "everything inside it". A
+    // pattern ending with '/' means "folders only" and gets just the second.
     for pattern in &exclude.global_patterns {
-        if !pattern.trim().is_empty() && !pattern.chars().any(|c| c.is_control()) {
-            out.push_str(&format!("- {pattern}\n"));
+        if pattern.trim().is_empty() || pattern.chars().any(|c| c.is_control()) {
+            continue;
+        }
+        match pattern.strip_suffix('/') {
+            Some(folder) if !folder.is_empty() => {
+                out.push_str(&format!("- {folder}/**\n"));
+            }
+            _ => {
+                out.push_str(&format!("- {pattern}\n"));
+                out.push_str(&format!("- {pattern}/**\n"));
+            }
         }
     }
     out
@@ -116,11 +130,25 @@ mod tests {
     }
 
     #[test]
-    fn global_patterns_are_written_as_given() {
+    fn global_patterns_exclude_the_name_and_its_content() {
         let exclude = exclude_with(&[], &["node_modules", "*.tmp"]);
         let filter = build_filter_file(&exclude);
-        assert!(filter.contains("\n- node_modules\n"));
-        assert!(filter.contains("\n- *.tmp\n"));
+        for rule in [
+            "- node_modules\n",
+            "- node_modules/**\n",
+            "- *.tmp\n",
+            "- *.tmp/**\n",
+        ] {
+            assert!(filter.contains(&format!("\n{rule}")), "missing {rule:?}");
+        }
+    }
+
+    #[test]
+    fn a_trailing_slash_means_folders_only() {
+        let exclude = exclude_with(&[], &["build/"]);
+        let filter = build_filter_file(&exclude);
+        let rules: Vec<&str> = filter.lines().filter(|l| !l.starts_with('#')).collect();
+        assert_eq!(rules, vec!["- build/**"]);
     }
 
     #[test]
@@ -137,7 +165,7 @@ mod tests {
         let exclude = exclude_with(&["..", "/ok", "bad\nline"], &["", "fine", "x\ny"]);
         let filter = build_filter_file(&exclude);
         let lines: Vec<&str> = filter.lines().filter(|l| !l.starts_with('#')).collect();
-        assert_eq!(lines, vec!["- /ok/**", "- fine"]);
+        assert_eq!(lines, vec!["- /ok/**", "- fine", "- fine/**"]);
     }
 
     #[test]
