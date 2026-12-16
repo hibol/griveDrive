@@ -9,7 +9,7 @@ use anyhow::{anyhow, Context, Result};
 use clap::{Parser, Subcommand};
 
 use cloudsave_core::config::Config;
-use cloudsave_core::network::TcpNetworkCheck;
+use cloudsave_core::network::{NetworkManagerMetered, TcpNetworkCheck};
 use cloudsave_core::outcome::RunSummary;
 use cloudsave_core::paths::AppPaths;
 use cloudsave_core::rclone::{PathLocator, RunKind};
@@ -96,6 +96,7 @@ fn run_command(job_id: &str, kind: RunKind) -> Result<u8> {
         paths: &paths,
         locator: &locator,
         network: &network,
+        metered: &NetworkManagerMetered,
     };
 
     let result = run_job(&ctx, job, kind)?;
@@ -120,6 +121,7 @@ fn print_result(job_id: &str, kind: RunKind, result: &RunResult) {
                 NotRunReason::Disabled => "it is disabled",
                 NotRunReason::Paused => "it is paused",
                 NotRunReason::Offline => "no network (will retry at the next run)",
+                NotRunReason::Metered => "the connection is metered (will retry at the next run)",
             };
             println!("job '{job_id}' was not run: {why}");
         }

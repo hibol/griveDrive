@@ -11,6 +11,41 @@ pub trait NetworkCheck {
     fn is_online(&self) -> bool;
 }
 
+/// "Is the current connection billed by volume?" (`skip_on_metered`).
+pub trait MeteredCheck {
+    fn is_metered(&self) -> bool;
+}
+
+/// Asks NetworkManager through `busctl` (shipped with systemd, so no extra
+/// dependency). Anything unclear counts as "not metered": a backup must not be
+/// skipped because we could not find out.
+pub struct NetworkManagerMetered;
+
+impl MeteredCheck for NetworkManagerMetered {
+    fn is_metered(&self) -> bool {
+        let output = std::process::Command::new("busctl")
+            .args([
+                "--system",
+                "get-property",
+                "org.freedesktop.NetworkManager",
+                "/org/freedesktop/NetworkManager",
+                "org.freedesktop.NetworkManager",
+                "Metered",
+            ])
+            .output();
+        match output {
+            Ok(out) if out.status.success() => parse_metered(&String::from_utf8_lossy(&out.stdout)),
+            _ => false,
+        }
+    }
+}
+
+/// Read `u 4` (what `busctl get-property` prints for NetworkManager's
+/// `Metered`): 0 unknown, 1 yes, 2 no, 3 guessed yes, 4 guessed no.
+pub fn parse_metered(output: &str) -> bool {
+    matches!(output.split_whitespace().nth(1), Some("1") | Some("3"))
+}
+
 /// Opens a TCP connection to a host. A successful connection means DNS works
 /// and the host is reachable, which is what a backup to it needs.
 pub struct TcpNetworkCheck {
@@ -46,6 +81,15 @@ impl NetworkCheck for TcpNetworkCheck {
 mod tests {
     use super::*;
     use std::net::TcpListener;
+
+    #[test]
+    fn reads_the_networkmanager_metered_value() {
+        assert!(parse_metered("u 1\n"), "yes");
+        assert!(parse_metered("u 3\n"), "guessed yes");
+        for not_metered in ["u 0\n", "u 2\n", "u 4\n", "", "garbage", "u"] {
+            assert!(!parse_metered(not_metered), "{not_metered:?}");
+        }
+    }
 
     #[test]
     fn reaches_a_local_listener() {

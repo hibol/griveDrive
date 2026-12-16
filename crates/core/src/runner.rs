@@ -13,7 +13,7 @@ use crate::filters::build_filter_file;
 use crate::fsutil::write_atomic;
 use crate::jobs::Job;
 use crate::lock::JobLock;
-use crate::network::NetworkCheck;
+use crate::network::{MeteredCheck, NetworkCheck};
 use crate::outcome::{classify, Outcome, RunSummary};
 use crate::paths::AppPaths;
 use crate::rclone::{build_args, parse_line, LogEvent, Rclone, RcloneLocator, RunKind};
@@ -28,6 +28,7 @@ pub struct RunContext<'a> {
     pub paths: &'a AppPaths,
     pub locator: &'a dyn RcloneLocator,
     pub network: &'a dyn NetworkCheck,
+    pub metered: &'a dyn MeteredCheck,
 }
 
 /// Why nothing was attempted. None of these is an error.
@@ -36,6 +37,8 @@ pub enum NotRunReason {
     Disabled,
     Paused,
     Offline,
+    /// `skip_on_metered` is set and the connection is billed by volume.
+    Metered,
 }
 
 #[derive(Debug)]
@@ -120,6 +123,13 @@ pub fn run_job(ctx: &RunContext, job: &Job, kind: RunKind) -> Result<RunResult> 
             })?;
         }
         return Ok(RunResult::NotRun(NotRunReason::Offline));
+    }
+
+    // The person asked not to back up on a metered connection. Only scheduled
+    // runs obey: a preview is a manual action. Nothing is recorded, the next
+    // timer tick tries again.
+    if real && job.schedule.skip_on_metered && ctx.metered.is_metered() {
+        return Ok(RunResult::NotRun(NotRunReason::Metered));
     }
 
     // 4. Regenerate the filter file from the configuration.

@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use cloudsave_core::jobs::{Exclude, Job, Mode, Profile, Schedule};
 use cloudsave_core::lock::JobLock;
-use cloudsave_core::network::NetworkCheck;
+use cloudsave_core::network::{MeteredCheck, NetworkCheck};
 use cloudsave_core::paths::AppPaths;
 use cloudsave_core::rclone::{PathLocator, RunKind};
 use cloudsave_core::runner::{run_job, NotRunReason, RunContext, RunResult};
@@ -28,12 +28,21 @@ impl NetworkCheck for FakeNetwork {
     }
 }
 
+struct FakeMetered(bool);
+impl MeteredCheck for FakeMetered {
+    fn is_metered(&self) -> bool {
+        self.0
+    }
+}
+
 /// A sandbox: source folder, "remote" folder, and our config/state folders.
 struct Env {
     _dir: tempfile::TempDir,
     paths: AppPaths,
     src: PathBuf,
     dst: PathBuf,
+    /// What the fake "metered connection" check answers.
+    metered: bool,
 }
 
 /// `None` when rclone is not installed (the test then does nothing).
@@ -67,6 +76,7 @@ fn env() -> Option<Env> {
         paths,
         src,
         dst,
+        metered: false,
     })
 }
 
@@ -119,6 +129,7 @@ impl Env {
             paths: &self.paths,
             locator: &locator,
             network: &network,
+            metered: &FakeMetered(self.metered),
         };
         run_job(&ctx, job, kind).unwrap()
     }
@@ -444,6 +455,7 @@ fn a_missing_rclone_stops_the_job_with_instructions() {
         paths: &env.paths,
         locator: &locator,
         network: &network,
+        metered: &FakeMetered(false),
     };
     let result = run_job(&ctx, &env.job(Mode::Copy), RunKind::Real).unwrap();
     let RunResult::Failed(info) = result else {
@@ -467,6 +479,40 @@ fn no_network_is_offline_not_an_error() {
     assert_eq!(result.exit_code(), 0);
     assert_eq!(env.state(), RunState::Offline);
     assert!(files_in(&env.dst).is_empty());
+}
+
+#[test]
+fn skip_on_metered_skips_scheduled_runs_but_not_previews() {
+    let Some(mut env) = env() else { return };
+    write(&env.src.join("a.txt"), "x");
+    env.metered = true;
+
+    let mut job = env.job(Mode::Copy);
+    job.schedule.skip_on_metered = true;
+    let result = env.run(&job, RunKind::Real);
+    assert!(
+        matches!(result, RunResult::NotRun(NotRunReason::Metered)),
+        "{result:?}"
+    );
+    assert_eq!(result.exit_code(), 0);
+    assert!(files_in(&env.dst).is_empty());
+    assert!(
+        !env.paths.status_file().exists(),
+        "a skipped run leaves no trace"
+    );
+
+    // A manual preview is not a scheduled backup: it goes ahead.
+    assert!(matches!(
+        env.run(&job, RunKind::DryRun),
+        RunResult::Finished { .. }
+    ));
+
+    // The setting is off by default: a metered connection does not block.
+    let default_job = env.job(Mode::Copy);
+    assert_eq!(
+        finished_state(&env.run(&default_job, RunKind::Real)),
+        RunState::Ok
+    );
 }
 
 #[test]
