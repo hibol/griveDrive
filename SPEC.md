@@ -32,7 +32,7 @@ Application de bureau Linux qui sauvegarde automatiquement un dossier local vers
 | Exclusions | liste d'**exclusions** (jamais d'inclusions) : un nouveau dossier est sauvegardé par défaut |
 | Restauration | hors périmètre v1 (bouton « Ouvrir dans Drive » seulement) |
 | Cible | LMDE / Cinnamon d'abord ; autres distributions « au mieux » |
-| Langues | français par défaut, anglais prévu dès le départ (i18n) |
+| Langues | anglais par défaut, français en option (réglage dans l'application, pas de détection de la langue du système) |
 | Public | usage personnel, **architecture compatible avec un partage futur** |
 
 ## 3. Périmètre
@@ -303,7 +303,7 @@ Interface `RcloneLocator` : chercher dans le `PATH`, puis dans un chemin configu
 
 ### 5.3 Principes d'interface
 - Aucun jargon rclone ou systemd dans l'interface principale. Un panneau « Avancé » peut montrer la commande générée en lecture seule.
-- Les chaînes de caractères passent toutes par `vue-i18n` (fr, en).
+- Les chaînes de caractères passent toutes par `vue-i18n` (en par défaut, fr en option).
 - Cible : clair et sobre, intégré à Cinnamon (thème clair/sombre suivi si possible).
 
 ## 6. Cas d'erreur à gérer

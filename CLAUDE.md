@@ -40,7 +40,7 @@ npm run tauri build               # paquet .deb
 Avant de déclarer un jalon terminé : `cargo fmt`, `cargo clippy` sans avertissement, `cargo test` vert, `npm run build` sans erreur.
 
 ## Conventions
-- **Code, identifiants, commentaires, messages de commit : en anglais.** **Textes de l'interface : via `vue-i18n`**, français par défaut (`fr`) et anglais (`en`). Aucune chaîne visible en dur dans les composants.
+- **Code, identifiants, commentaires, messages de commit : en anglais.** **Textes de l'interface : via `vue-i18n`**, anglais par défaut (`en`) et français en option (`fr`), choisi dans les réglages (pas de détection de la langue du système). Aucune chaîne visible en dur dans les composants.
 - Frontend : Vue 3 Composition API, `<script setup lang="ts">`, TypeScript strict, Pinia pour l'état global si nécessaire. Pas de bibliothèque d'interface lourde : garder le bundle léger (l'application reste résidente).
 - Rust : édition 2021 ou plus récente, `thiserror` pour les erreurs de bibliothèque, `anyhow` seulement dans les binaires, `serde` pour la config et l'état, `tracing` pour les journaux.
 - **Demander avant d'ajouter une dépendance** (Rust ou npm) et justifier son besoin en une phrase. Préférer la bibliothèque standard quand c'est raisonnable.
