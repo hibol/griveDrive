@@ -49,6 +49,14 @@ pub enum Error {
     #[error("{path} does not look like a working rclone (unreadable 'version' output)")]
     RcloneUnusable { path: PathBuf },
 
+    /// systemd (the user session) cannot be used. v1 does not work without it.
+    #[error("systemd is not available: {0}")]
+    SystemdUnavailable(String),
+
+    /// A systemd operation failed, or was refused for safety.
+    #[error("systemd: {0}")]
+    Systemd(String),
+
     /// Connecting to the Google account failed. The message never holds a secret.
     #[error("authorization failed: {0}")]
     Auth(String),

@@ -11,6 +11,8 @@ use crate::error::{Error, Result};
 /// All the locations used by the application, computed once.
 #[derive(Debug, Clone)]
 pub struct AppPaths {
+    /// `~/.config` (the XDG config home, shared with other programs)
+    config_root: PathBuf,
     /// `~/.config/cloudsave`
     config_dir: PathBuf,
     /// `~/.local/state/cloudsave`
@@ -52,9 +54,15 @@ impl AppPaths {
     /// homes). The application folder is appended to each.
     pub fn with_roots(config_root: &Path, state_root: &Path) -> Self {
         Self {
+            config_root: config_root.to_path_buf(),
             config_dir: config_root.join(APP_NAME),
             state_dir: state_root.join(APP_NAME),
         }
+    }
+
+    /// Where systemd looks for user units: `~/.config/systemd/user`.
+    pub fn systemd_user_dir(&self) -> PathBuf {
+        self.config_root.join("systemd").join("user")
     }
 
     /// `config.toml`: jobs and settings.
@@ -175,6 +183,12 @@ mod tests {
     #[test]
     fn missing_home_is_an_error() {
         assert!(AppPaths::from_lookup(fake_env(&[])).is_err());
+    }
+
+    #[test]
+    fn systemd_units_go_in_the_user_unit_folder() {
+        let paths = AppPaths::with_roots(Path::new("/c"), Path::new("/s"));
+        assert_eq!(paths.systemd_user_dir(), Path::new("/c/systemd/user"));
     }
 
     #[test]
