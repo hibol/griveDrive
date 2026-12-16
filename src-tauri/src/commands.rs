@@ -191,6 +191,8 @@ pub async fn preview_job(state: State<'_, AppState>, job: Job) -> ApiResult<Prev
     let paths = state.paths().clone();
     blocking(move || {
         let rclone_path = Config::load_or_default(&paths)?.settings.rclone_path;
+        // A job still being created has no id yet; the preview needs one.
+        let job = manage::with_provisional_id(&paths, &job);
         preview::run_preview(&paths, rclone_path, &job)
     })
     .await
@@ -199,6 +201,7 @@ pub async fn preview_job(state: State<'_, AppState>, job: Job) -> ApiResult<Prev
 /// The rclone command of a job, for the read-only "Advanced" panel.
 #[tauri::command]
 pub fn job_command(state: State<AppState>, job: Job) -> String {
+    let job = manage::with_provisional_id(state.paths(), &job);
     preview::command_line(state.paths(), &job)
 }
 

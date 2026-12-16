@@ -180,3 +180,30 @@ fn a_real_run_shows_up_in_the_journal() {
     assert!(detail.command.unwrap().contains("rclone"));
     assert!(detail.report.contains("Result: ok (exit code 0)"));
 }
+
+#[test]
+fn a_job_not_saved_yet_can_be_previewed_once_it_has_a_provisional_id() {
+    let Some(env) = env() else { return };
+    fs::write(env.src.join("a.txt"), "12345").unwrap();
+    let mut job = env.job();
+    job.id = String::new(); // what the wizard sends before "Create"
+
+    // Without an id the configuration check refuses the job...
+    assert!(run_preview(&env.paths, None, &job).is_err());
+    // ...so the app gives it the id that saving will give it.
+    let job = cloudsave_core::manage::with_provisional_id(&env.paths, &job);
+    assert!(!job.id.is_empty());
+    for _ in 0..100 {
+        let p = run_preview(&env.paths, None, &job).unwrap();
+        if p.error
+            .as_ref()
+            .is_none_or(|e| !e.message.contains("running right now"))
+        {
+            assert_eq!(p.status, PreviewStatus::Done, "{p:?}");
+            assert_eq!(p.would_copy_files, 1);
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    panic!("the lock stayed taken");
+}

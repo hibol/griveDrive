@@ -51,6 +51,20 @@ pub struct SavedJob {
     pub schedule_error: Option<String>,
 }
 
+/// The job as `save_job` would store it, for things done before saving (the
+/// preview, the command shown in "Advanced"): a new job gets the id that its
+/// name will give it. A job that already has an id is returned unchanged.
+pub fn with_provisional_id(paths: &AppPaths, job: &Job) -> Job {
+    let mut job = job.clone();
+    if job.id.is_empty() {
+        let taken: Vec<String> = Config::load_or_default(paths)
+            .map(|config| config.jobs.iter().map(|j| j.id.clone()).collect())
+            .unwrap_or_default();
+        job.id = make_job_id(&job.name, &taken);
+    }
+    job
+}
+
 /// Add a job, or replace the one with the same id. A job with an empty id is
 /// new: its id is made from its name.
 ///
@@ -170,6 +184,24 @@ mod tests {
         let long = make_job_id(&"a".repeat(100), &none);
         assert!(validate_id(&long).is_ok());
         assert!(validate_id(&make_job_id(&"a".repeat(100), &[long])).is_ok());
+    }
+
+    #[test]
+    fn an_unsaved_job_gets_the_id_that_saving_will_give_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = paths(dir.path());
+        let before = with_provisional_id(&paths, &job("", "Work files"));
+        assert_eq!(before.id, "work-files");
+        let scheduler = RecordingScheduler::default();
+        let saved = save_job(&paths, &scheduler, job("", "Work files")).unwrap();
+        assert_eq!(saved.job.id, before.id);
+        // A job that already has an id keeps it.
+        assert_eq!(with_provisional_id(&paths, &job("mine", "Work")).id, "mine");
+        // The same name again: the next free id, as `save_job` will pick.
+        assert_eq!(
+            with_provisional_id(&paths, &job("", "Work files")).id,
+            "work-files-2"
+        );
     }
 
     #[test]
