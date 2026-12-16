@@ -68,6 +68,22 @@ pub enum Error {
         source: std::io::Error,
     },
 
+    /// No job has this id.
+    #[error("no job named '{0}'")]
+    UnknownJob(String),
+
+    /// A path given by the interface is not acceptable (relative, `..`...).
+    #[error("invalid path: {0}")]
+    InvalidPath(String),
+
+    /// The Google token expired or was revoked: the person must reconnect.
+    #[error("access to Google Drive expired or was revoked: reconnect your account")]
+    TokenExpired,
+
+    /// An rclone command (not a backup run) failed. The text has no secret.
+    #[error("rclone: {0}")]
+    Rclone(String),
+
     /// Connecting to the Google account failed. The message never holds a secret.
     #[error("authorization failed: {0}")]
     Auth(String),

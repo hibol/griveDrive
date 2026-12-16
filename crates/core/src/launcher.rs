@@ -42,6 +42,44 @@ pub fn spawn_run(cli_path: &Path, job_id: &str) -> Result<()> {
     Ok(())
 }
 
+/// Open an address in the default browser (`xdg-open`).
+///
+/// Only the local address rclone gives for the Google sign-in is accepted
+/// (`http://127.0.0.1:<port>/...`): this function must not become a way to
+/// open anything else.
+pub fn open_local_url(url: &str) -> Result<()> {
+    if !is_local_url(url) {
+        return Err(Error::InvalidPath(format!("refusing to open {url:?}")));
+    }
+    let mut child = Command::new("xdg-open")
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|source| Error::Launch {
+            program: "xdg-open".to_string(),
+            source,
+        })?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
+fn is_local_url(url: &str) -> bool {
+    let rest = url
+        .strip_prefix("http://127.0.0.1:")
+        .or_else(|| url.strip_prefix("http://localhost:"));
+    match rest {
+        Some(rest) => {
+            let port: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+            !port.is_empty() && !url.chars().any(|c| c.is_control() || c.is_whitespace())
+        }
+        None => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -84,5 +122,17 @@ mod tests {
     fn a_missing_program_is_an_error() {
         let err = spawn_run(Path::new("/nonexistent/cloudsave-cli"), "data").unwrap_err();
         assert!(matches!(err, Error::Launch { .. }));
+    }
+
+    #[test]
+    fn only_the_local_sign_in_address_may_be_opened() {
+        assert!(is_local_url("http://127.0.0.1:53682/auth?state=abc"));
+        assert!(is_local_url("http://localhost:53682/auth"));
+        assert!(!is_local_url("https://example.com/"));
+        assert!(!is_local_url("http://127.0.0.1.evil.com/"));
+        assert!(!is_local_url("http://127.0.0.1:/x"));
+        assert!(!is_local_url("file:///etc/passwd"));
+        assert!(!is_local_url("http://127.0.0.1:1/a b"));
+        assert!(open_local_url("https://example.com/").is_err());
     }
 }

@@ -278,8 +278,8 @@ fn execute(
     })?;
     let outcome = classify(exit.code(), &summary);
     log.line(&format!(
-        "# finished: state={:?}, exit code={:?}",
-        outcome.state,
+        "# finished: state={}, exit code={:?}",
+        outcome.state.as_str(),
         exit.code()
     ));
     Ok((outcome, summary))

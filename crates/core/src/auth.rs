@@ -351,6 +351,84 @@ pub fn check_connection(
     Ok(ConnectionStatus::Failed(redact_secrets(last_line)))
 }
 
+/// A remote defined in our `rclone.conf`. Only the name and the type: the
+/// rest of the section (token, secret) is never returned.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct RemoteInfo {
+    pub name: String,
+    pub kind: String,
+}
+
+/// One `[section]` of the INI file with its `key = value` lines.
+fn parse_sections(text: &str) -> Vec<(String, Vec<(String, String)>)> {
+    let mut sections: Vec<(String, Vec<(String, String)>)> = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+            sections.push((name.to_string(), Vec::new()));
+        } else if let (Some((_, entries)), Some((key, value))) =
+            (sections.last_mut(), line.split_once('='))
+        {
+            entries.push((key.trim().to_string(), value.trim().to_string()));
+        }
+    }
+    sections
+}
+
+fn read_rclone_conf(paths: &AppPaths) -> String {
+    // A missing file simply means "no remote yet".
+    std::fs::read_to_string(paths.rclone_conf()).unwrap_or_default()
+}
+
+/// The remotes of our `rclone.conf`.
+pub fn list_remotes(paths: &AppPaths) -> Vec<RemoteInfo> {
+    parse_sections(&read_rclone_conf(paths))
+        .into_iter()
+        .map(|(name, entries)| {
+            let kind = entries
+                .into_iter()
+                .find(|(key, _)| key == "type")
+                .map(|(_, value)| value)
+                .unwrap_or_default();
+            RemoteInfo { name, kind }
+        })
+        .collect()
+}
+
+/// The OAuth client stored for a remote, so that "Reconnect" does not ask for
+/// it again. It stays inside the program: nothing returns the secret to the
+/// interface.
+pub fn read_client(paths: &AppPaths, remote: &str) -> Option<OAuthClient> {
+    let (_, entries) = parse_sections(&read_rclone_conf(paths))
+        .into_iter()
+        .find(|(name, _)| name == remote)?;
+    let value = |key: &str| {
+        entries
+            .iter()
+            .find(|(k, v)| k == key && !v.is_empty())
+            .map(|(_, v)| v.clone())
+    };
+    Some(OAuthClient {
+        client_id: value("client_id")?,
+        client_secret: value("client_secret")?,
+    })
+}
+
+/// The whole connection: browser authorization, storing the remote, then a
+/// check that the token works. `on_url` receives the address to open.
+pub fn connect(
+    rclone: &Rclone,
+    paths: &AppPaths,
+    remote: &str,
+    client: &OAuthClient,
+    options: &AuthorizeOptions,
+    on_url: &mut dyn FnMut(&str),
+) -> Result<ConnectionStatus> {
+    let token = authorize(rclone, client, options, on_url)?;
+    write_remote(paths, remote, client, &token)?;
+    check_connection(rclone, paths, remote)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -617,5 +695,47 @@ printf '%s' '{TOKEN_OUTPUT}'"#
             ConnectionStatus::Failed(message) => assert!(!message.contains("LEAK"), "{message}"),
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn lists_remotes_without_their_secrets() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = AppPaths::with_roots(&dir.path().join("c"), &dir.path().join("s"));
+        assert!(list_remotes(&paths).is_empty());
+        write_remote(&paths, "gdrive", &client(), "{\"refresh_token\":\"1//x\"}").unwrap();
+        let text = std::fs::read_to_string(paths.rclone_conf()).unwrap();
+        std::fs::write(
+            paths.rclone_conf(),
+            format!("{text}\n[fake]\ntype = local\n"),
+        )
+        .unwrap();
+        let remotes = list_remotes(&paths);
+        assert_eq!(
+            remotes,
+            [
+                RemoteInfo {
+                    name: "gdrive".into(),
+                    kind: "drive".into()
+                },
+                RemoteInfo {
+                    name: "fake".into(),
+                    kind: "local".into()
+                },
+            ]
+        );
+        let json = serde_json::to_string(&remotes).unwrap();
+        assert!(!json.contains("GOCSPX") && !json.contains("1//x"), "{json}");
+    }
+
+    #[test]
+    fn reads_the_stored_client_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = AppPaths::with_roots(&dir.path().join("c"), &dir.path().join("s"));
+        assert!(read_client(&paths, "gdrive").is_none());
+        write_remote(&paths, "gdrive", &client(), "{\"refresh_token\":\"1//x\"}").unwrap();
+        let back = read_client(&paths, "gdrive").unwrap();
+        assert_eq!(back.client_id, client().client_id);
+        assert_eq!(back.client_secret, client().client_secret);
+        assert!(read_client(&paths, "other").is_none());
     }
 }
