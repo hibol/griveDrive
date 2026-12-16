@@ -42,9 +42,20 @@ pub fn has_marker(content: &str) -> bool {
 /// The `[Unit]`..`[Service]` file that runs `<cli> run <id>`.
 pub fn render_service(job: &Job, cli_path: &Path) -> Result<String> {
     let cli = cli_path.to_string_lossy();
-    if !cli_path.is_absolute() || cli.chars().any(|c| c.is_control()) {
+    if !cli_path.is_absolute() {
         return Err(Error::Systemd(format!(
-            "the path of the command-line program must be absolute and plain text, got {cli:?}"
+            "the path of the command-line program must be absolute, got {cli:?}"
+        )));
+    }
+    // systemd itself refuses these in a program path, even escaped ("Executable
+    // path contains special characters"; seen with the real systemd). Better to
+    // say so here than to leave a unit that silently never starts.
+    if cli
+        .chars()
+        .any(|c| c.is_control() || matches!(c, '"' | '\'' | '\\'))
+    {
+        return Err(Error::Systemd(format!(
+            "systemd cannot run a program whose path contains a quote, a backslash or a control character: {cli:?}"
         )));
     }
     let mut text = format!("{}\n\n[Unit]\n", marker());
@@ -60,7 +71,7 @@ pub fn render_service(job: &Job, cli_path: &Path) -> Result<String> {
     text.push_str("Nice=10\nIOSchedulingClass=idle\n");
     text.push_str(&format!(
         "ExecStart={} run {}\n",
-        quote_exec_arg(&cli),
+        quote_exec_path(&cli),
         job.id
     ));
     Ok(text)
@@ -94,26 +105,17 @@ pub fn on_calendar(schedule: &Schedule) -> String {
     }
 }
 
-/// Quote one word of an `ExecStart=` line.
+/// Quote the program path, the first word of an `ExecStart=` line.
 ///
-/// systemd splits the line on spaces, so the word goes in double quotes. Inside
-/// them `\` and `"` need a backslash, and two characters have a meaning even
-/// when quoted: `%` starts a specifier (`%h`...) and `$` a variable. Both are
-/// doubled to mean themselves.
-fn quote_exec_arg(text: &str) -> String {
-    let mut quoted = String::with_capacity(text.len() + 2);
-    quoted.push('"');
-    for c in text.chars() {
-        match c {
-            '\\' => quoted.push_str("\\\\"),
-            '"' => quoted.push_str("\\\""),
-            '%' => quoted.push_str("%%"),
-            '$' => quoted.push_str("$$"),
-            other => quoted.push(other),
-        }
-    }
-    quoted.push('"');
-    quoted
+/// systemd splits the line on spaces, so the path goes in double quotes. `%`
+/// starts a specifier (`%h` is the home folder...), so it is doubled to mean
+/// itself. Nothing else needs care: `render_service` has already refused quotes,
+/// backslashes and control characters, and a `$` is left alone because systemd
+/// does not substitute variables in the program path (a `$$` would be taken
+/// literally: found with the real systemd, `tests/systemd_real.rs`). The
+/// arguments after the path are a job id made of `a-z0-9-`.
+fn quote_exec_path(text: &str) -> String {
+    format!("\"{}\"", text.replace('%', "%%"))
 }
 
 #[cfg(test)]
@@ -167,21 +169,30 @@ mod tests {
     }
 
     #[test]
-    fn exec_start_survives_awkward_paths() {
-        let path = Path::new(r#"/opt/my apps/100%/$HOME/a"b\c/cloudsave-cli"#);
+    fn exec_start_survives_spaces_percent_and_dollar() {
+        let path = Path::new("/opt/my apps/100%/$HOME/cloudsave-cli");
         let text = render_service(&job(), path).unwrap();
         assert!(
-            text.contains(
-                r#"ExecStart="/opt/my apps/100%%/$$HOME/a\"b\\c/cloudsave-cli" run data"#
-            ),
+            text.contains(r#"ExecStart="/opt/my apps/100%%/$HOME/cloudsave-cli" run data"#),
             "{text}"
         );
     }
 
     #[test]
-    fn rejects_a_relative_or_multiline_cli_path() {
-        assert!(render_service(&job(), Path::new("cloudsave-cli")).is_err());
-        assert!(render_service(&job(), Path::new("/a\nExecStart=/bin/evil")).is_err());
+    fn rejects_paths_systemd_would_refuse() {
+        for bad in [
+            "cloudsave-cli",
+            "/a\nExecStart=/bin/evil",
+            "/a\"b/cli",
+            "/a'b/cli",
+            "/a\\b/cli",
+            "/a\tb/cli",
+        ] {
+            assert!(
+                render_service(&job(), Path::new(bad)).is_err(),
+                "{bad:?} must be rejected"
+            );
+        }
     }
 
     #[test]

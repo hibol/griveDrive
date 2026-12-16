@@ -14,6 +14,7 @@ use cloudsave_core::outcome::RunSummary;
 use cloudsave_core::paths::AppPaths;
 use cloudsave_core::rclone::{PathLocator, RunKind};
 use cloudsave_core::runner::{run_job, NotRunReason, RunContext, RunResult};
+use cloudsave_core::scheduler::{fill_next_runs, Scheduler, SystemdScheduler};
 use cloudsave_core::status::{JobStatus, StatusStore};
 
 #[derive(Parser)]
@@ -43,8 +44,26 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Manage the systemd timers that run the jobs.
+    Schedule {
+        #[command(subcommand)]
+        action: ScheduleAction,
+    },
     /// Print the version of this program.
     Version,
+}
+
+#[derive(Subcommand)]
+enum ScheduleAction {
+    /// Create, update or remove the timers so they match config.toml.
+    Apply,
+    /// Remove the timer of one job (a backup in progress keeps running).
+    Remove {
+        /// Identifier of the job.
+        job_id: String,
+    },
+    /// Show, for every job, whether its timer is active and when it runs next.
+    Status,
 }
 
 fn main() -> ExitCode {
@@ -76,6 +95,7 @@ fn run(cli: Cli) -> Result<u8> {
         Command::Run { job_id } => run_command(&job_id, RunKind::Real),
         Command::DryRun { job_id } => run_command(&job_id, RunKind::DryRun),
         Command::Status { job_id, json } => status_command(job_id.as_deref(), json),
+        Command::Schedule { action } => schedule_command(action),
     }
 }
 
@@ -172,9 +192,60 @@ fn print_preview(job_id: &str, summary: &RunSummary) {
     }
 }
 
+/// The systemd scheduler. The units it writes call *this* executable, so the
+/// timer keeps working whatever the current directory is.
+fn systemd_scheduler(paths: &AppPaths) -> Result<SystemdScheduler> {
+    let me = std::env::current_exe().context("cannot find the path of this program")?;
+    Ok(SystemdScheduler::new(paths, me))
+}
+
+fn schedule_command(action: ScheduleAction) -> Result<u8> {
+    let paths = AppPaths::from_env()?;
+    let scheduler = systemd_scheduler(&paths)?;
+    match action {
+        ScheduleAction::Apply => {
+            let config = Config::load(&paths).context("cannot load the configuration")?;
+            scheduler.apply_all(&config)?;
+            print_timers(&config, &scheduler)?;
+        }
+        ScheduleAction::Remove { job_id } => {
+            scheduler.remove(&job_id)?;
+            println!("timer of job '{job_id}' removed");
+        }
+        ScheduleAction::Status => {
+            let config = Config::load(&paths).context("cannot load the configuration")?;
+            print_timers(&config, &scheduler)?;
+        }
+    }
+    Ok(0)
+}
+
+fn print_timers(config: &Config, scheduler: &dyn Scheduler) -> Result<()> {
+    if config.jobs.is_empty() {
+        println!("no job in the configuration");
+    }
+    for job in &config.jobs {
+        let info = scheduler.timer_info(&job.id)?;
+        let text = match (info.active, &info.next_run) {
+            (true, Some(next)) => format!("timer active, next run {next}"),
+            (true, None) => "timer active".to_string(),
+            (false, _) if !job.enabled => "no timer (job disabled)".to_string(),
+            (false, _) if info.installed => "timer installed but not active".to_string(),
+            (false, _) => "no timer (run 'schedule apply')".to_string(),
+        };
+        println!("{}: {text}", job.id);
+    }
+    Ok(())
+}
+
 fn status_command(job_id: Option<&str>, json: bool) -> Result<u8> {
     let paths = AppPaths::from_env()?;
     let mut file = StatusStore::new(&paths).read_effective()?;
+    // The next run lives in systemd, not in status.json. If systemd cannot
+    // answer, the field stays empty.
+    if let Ok(scheduler) = systemd_scheduler(&paths) {
+        fill_next_runs(&mut file, &scheduler);
+    }
     if let Some(id) = job_id {
         // An unknown job simply has not run yet.
         let status = file.jobs.remove(id).unwrap_or_default();
@@ -202,6 +273,9 @@ fn describe(status: &JobStatus) -> String {
             format_bytes(progress.bytes),
             format_bytes(progress.total_bytes)
         ));
+    }
+    if let Some(next) = &status.next_run {
+        text.push_str(&format!(", next run {next}"));
     }
     if let Some(finished) = &status.finished_at {
         text.push_str(&format!(", finished {finished}"));

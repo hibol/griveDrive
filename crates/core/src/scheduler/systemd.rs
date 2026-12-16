@@ -104,7 +104,7 @@ impl SystemdScheduler {
             Err(Error::Systemd(format!(
                 "'systemctl --user {}' failed: {}",
                 args.join(" "),
-                first_line(&out.stderr)
+                summarize(&out.stderr)
             )))
         }
     }
@@ -282,6 +282,16 @@ impl Scheduler for SystemdScheduler {
         ids.sort();
         Ok(ids)
     }
+}
+
+/// All the non-empty lines of a message on one line. systemctl often prints
+/// the useful reason after an informational first line ("Created symlink...").
+fn summarize(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" | ")
 }
 
 fn first_line(text: &str) -> &str {
