@@ -447,12 +447,11 @@ Non vérifié (à tester sur votre Cinnamon) :
 - **Navigation réelle dans Google Drive** (seul le chemin « jeton expiré » a été vu) et la **connexion Google complète** dans le navigateur.
 - **Éléments « Pause » et « Journal » du menu de la barre système** (même raison qu'au jalon 3 : pas d'hôte StatusNotifier).
 - **Écran HiDPI**, et le **coût de l'estimation de taille** sur un très gros disque.
-- **`navigator.clipboard`** dans la vue web (bouton de copie de la commande).
+- **`navigator.clipboard`** dans la vue web (bouton de copie du rapport du journal ; en cas de refus, le texte reste sélectionnable).
 - Les dossiers cachés apparaissent dans le navigateur de dossiers (choix : on ne les masque pas, on exclut plutôt qu'on n'inclut).
 
 Limites connues :
 - Le bouton « Retour » de l'assistant déplace les boutons du pied de page.
-- Un bandeau d'erreur de l'éditeur peut sortir de l'écran si la page est défilée (on remonte la page, mais pas dans tous les cas).
 
 ## Reproduire les essais
 
