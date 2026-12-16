@@ -356,6 +356,7 @@ Interface `RcloneLocator` : chercher dans le `PATH`, puis dans un chemin configu
 3. **Coquille Tauri** : fenêtre minimale, icône de barre système, lecture de `status.json`, instance unique, démarrage automatique.
 4. **Interface complète** : assistant, tableau de bord, arbre d'exclusions, navigateur Drive, journal, réglages, i18n.
 5. **Finitions** : notifications, gestion fine des erreurs, `.deb`, README, mode d'emploi du client OAuth.
+   - **Contrôle du secteur dans le CLI** (décidé après le jalon 2, `docs/spikes.md` § « Jalon 2 », piste 1) : aujourd'hui `ac_power_only` devient `ConditionACPower=true` dans l'unité, et systemd saute le service **en silence** sur batterie (le CLI n'est pas lancé, `status.json` ne change pas, le passage est perdu). À faire : retirer la condition de l'unité, vérifier le secteur dans `cloudsave-cli run` (à côté du réseau et de la connexion facturée, §4.5 étape 3) et écrire un état visible « ignoré : sur batterie » (nouvel état ou `NotRunReason`, à nommer), traduit dans l'interface. Un rattrapage au branchement du chargeur reste à étudier à part.
 
 Chaque jalon se termine par une démonstration reproductible et des tests qui passent.
 
