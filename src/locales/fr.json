@@ -1,5 +1,19 @@
 {
-  "app": { "title": "CloudSave" },
+  "app": {
+    "title": "CloudSave"
+  },
+  "nav": {
+    "backups": "Sauvegardes",
+    "journal": "Journal",
+    "settings": "Réglages"
+  },
+  "common": {
+    "apply": "Appliquer",
+    "back": "Précédent",
+    "cancel": "Annuler",
+    "next": "Suivant",
+    "save": "Enregistrer"
+  },
   "state": {
     "idle": "En attente de la première sauvegarde",
     "running": "Sauvegarde en cours",
@@ -11,12 +25,22 @@
     "quota_deferred": "Limite quotidienne atteinte, reprise au prochain passage",
     "interrupted": "Interrompue"
   },
+  "dashboard": {
+    "title": "Sauvegardes",
+    "add": "Ajouter une sauvegarde"
+  },
   "job": {
     "lastRun": "Dernière sauvegarde",
     "nextRun": "Prochaine sauvegarde",
     "never": "jamais",
     "unknown": "non planifiée",
+    "pausedNext": "en pause",
     "backupNow": "Sauvegarder maintenant",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "edit": "Modifier",
+    "journal": "Journal",
+    "reconnect": "Se reconnecter",
     "files": "{done} / {total} fichiers",
     "filesDone": "{done} fichiers"
   },
@@ -30,14 +54,184 @@
     "internal": "Erreur interne. Consultez le journal pour le détail."
   },
   "empty": {
-    "title": "Aucune sauvegarde configurée",
-    "hint": "Pour l'instant les sauvegardes se créent avec cloudsave-cli ; l'assistant de configuration viendra dans une prochaine version."
+    "title": "Aucune sauvegarde pour l'instant",
+    "hint": "Une sauvegarde copie un dossier de cet ordinateur vers Google Drive, à heure fixe. L'assistant prend quelques minutes.",
+    "start": "Configurer ma première sauvegarde"
   },
   "configError": "La configuration est illisible : {message}",
+  "browser": {
+    "browse": "Parcourir…",
+    "up": "Dossier parent",
+    "use": "Choisir ce dossier",
+    "empty": "Aucun sous-dossier",
+    "loading": "Chargement…",
+    "remotePlaceholder": "ex. MonPortable/Documents"
+  },
+  "tree": {
+    "expand": "Ouvrir le dossier",
+    "collapse": "Fermer le dossier",
+    "noSubfolders": "Aucun sous-dossier",
+    "chooseSource": "Choisissez d'abord le dossier source.",
+    "hint": "Les dossiers cochés sont sauvegardés. Décochez un dossier pour l'exclure. Les nouveaux dossiers sont sauvegardés par défaut.",
+    "auto": {
+      "marker": "contient un fichier .nobackup",
+      "cache_tag": "dossier de cache",
+      "pattern": "exclu par une règle"
+    }
+  },
+  "exclusions": {
+    "patterns": "Noms à exclure partout (un par ligne)",
+    "patternsHint": "Par exemple node_modules ou *.tmp. Ils s'appliquent à toute profondeur.",
+    "caches": "Exclure les dossiers de cache (ceux qui contiennent CACHEDIR.TAG)",
+    "marker": "Tout dossier qui contient un fichier nommé {file} est aussi exclu."
+  },
+  "mode": {
+    "copy": "Copie (recommandé)",
+    "copyHint": "Les fichiers nouveaux ou modifiés sont envoyés sur Drive. Rien n'est jamais supprimé sur Drive.",
+    "sync": "Miroir",
+    "syncHint": "Drive devient une copie exacte de la source : les fichiers supprimés ou déplacés en local sont aussi supprimés sur Drive.",
+    "confirmText": "En mode miroir, les fichiers qui disparaissent de la source sont supprimés de Drive. En êtes-vous sûr ?",
+    "confirmButton": "Oui, utiliser le mode miroir",
+    "maxDelete": "Garde-fou : s'arrêter si plus de fichiers que ce nombre seraient supprimés"
+  },
+  "schedule": {
+    "frequency": "Fréquence",
+    "daily": "Tous les jours",
+    "weekly": "Toutes les semaines",
+    "weekday": "Jour",
+    "time": "Heure",
+    "days": {
+      "mon": "Lundi",
+      "tue": "Mardi",
+      "wed": "Mercredi",
+      "thu": "Jeudi",
+      "fri": "Vendredi",
+      "sat": "Samedi",
+      "sun": "Dimanche"
+    },
+    "profile": "Vitesse",
+    "profiles": {
+      "prudent": "Douce",
+      "normal": "Normale",
+      "rapide": "Rapide"
+    },
+    "acOnly": "Seulement sur secteur (portables)",
+    "skipMetered": "Ignorer sur une connexion facturée au volume",
+    "catchUp": "Si l'ordinateur est éteint à cette heure, la sauvegarde a lieu à son rallumage."
+  },
+  "preview": {
+    "run": "Voir ce qui serait copié",
+    "running": "Vérification…",
+    "hint": "Rien n'est copié ni supprimé pendant l'aperçu.",
+    "nothing": "Tout est déjà sur Drive : rien à copier.",
+    "copy": "{files} fichiers à copier ({size})",
+    "delete": "{files} fichiers seraient supprimés de Drive",
+    "fileErrors": "{count} fichiers sont illisibles et seraient ignorés.",
+    "examples": "Exemples",
+    "failed": "L'aperçu a échoué.",
+    "offline": "Pas de réseau : l'aperçu a besoin de Google Drive."
+  },
+  "editor": {
+    "title": "Modifier : {name}",
+    "basics": "Quoi et où",
+    "name": "Nom",
+    "source": "Dossier à sauvegarder",
+    "destination": "Destination sur Drive",
+    "exclusions": "Ce qu'il faut exclure",
+    "mode": "Mode",
+    "schedule": "Planning",
+    "preview": "Aperçu",
+    "advanced": "Avancé",
+    "advancedHint": "La commande qui sera exécutée, à titre d'information.",
+    "missing": "Renseignez le nom, le dossier et la destination.",
+    "delete": "Supprimer cette sauvegarde",
+    "deleteText": "La sauvegarde s'arrête et son planning est retiré. Les fichiers déjà sur Drive ne sont pas touchés.",
+    "deleteConfirm": "Oui, la supprimer"
+  },
+  "wizard": {
+    "title": "Configurer une sauvegarde",
+    "stepOf": "Étape {n} sur {total}",
+    "steps": {
+      "rclone": "rclone",
+      "google": "Compte Google",
+      "where": "Quoi et où",
+      "exclusions": "Ce qu'il faut exclure",
+      "schedule": "Quand",
+      "summary": "Résumé"
+    },
+    "loading": "Chargement…",
+    "rcloneReady": "rclone {version} est installé.",
+    "rclone": {
+      "ready": "rclone est prêt.",
+      "not_found": "rclone est introuvable sur cet ordinateur.",
+      "too_old": "La version de rclone installée est trop ancienne.",
+      "unusable": "Le programme rclone est inutilisable."
+    },
+    "rcloneInstall": "Installez rclone (voir rclone.org/install), puis vérifiez à nouveau. S'il est installé ailleurs, indiquez son chemin.",
+    "checkAgain": "Vérifier à nouveau",
+    "needRclone": "rclone doit d'abord être installé.",
+    "needAccount": "Connectez d'abord votre compte Google.",
+    "accountReady": "Compte Google connecté ({name}).",
+    "namePlaceholder": "ex. Mes documents",
+    "destinationHint": "Un dossier de votre Drive. Il est créé s'il n'existe pas.",
+    "excludedFolders": "Dossiers exclus",
+    "backupAfter": "Lancer la première sauvegarde maintenant",
+    "activate": "Activer cette sauvegarde"
+  },
+  "connect": {
+    "intro": "CloudSave utilise un client OAuth que vous créez dans votre propre projet Google Cloud. Indiquez-le ici : le fichier JSON de Google, ou l'identifiant et le secret du client.",
+    "guideTitle": "Comment créer le client ?",
+    "guide": {
+      "1": "Ouvrez console.cloud.google.com et créez un projet.",
+      "2": "Activez l'API Google Drive pour ce projet.",
+      "3": "Configurez l'écran de consentement (Branding), puis publiez-le en production, sinon la connexion expire au bout de 7 jours.",
+      "4": "Créez des identifiants : ID client OAuth, type Application de bureau.",
+      "5": "Téléchargez le fichier JSON, ou copiez l'identifiant et le secret du client.",
+      "6": "Revenez ici et indiquez-les ci-dessous. Google avertira que l'application n'est pas validée : c'est normal pour un projet personnel."
+    },
+    "file": "Fichier JSON de Google",
+    "or": "ou",
+    "clientId": "Identifiant du client",
+    "clientSecret": "Secret du client",
+    "reuse": "Se reconnecter avec le client déjà enregistré.",
+    "start": "Se connecter avec Google",
+    "waiting": "Votre navigateur s'est ouvert. Autorisez l'accès, puis revenez ici.",
+    "noBrowser": "Si rien ne s'est ouvert, ouvrez cette adresse :",
+    "connected": "Connecté à Google Drive.",
+    "cancelled": "Connexion annulée.",
+    "failed": "La connexion a échoué.",
+    "retry": "Réessayer"
+  },
+  "journal": {
+    "title": "Journal",
+    "filter": "Sauvegarde",
+    "allJobs": "Toutes les sauvegardes",
+    "runningNow": "Une sauvegarde est en cours.",
+    "empty": "Rien n'a encore été exécuté.",
+    "preview": "aperçu",
+    "transferred": "{count} fichiers envoyés",
+    "errors": "{count} fichiers en erreur",
+    "problemFiles": "Fichiers qui n'ont pas pu être sauvegardés",
+    "more": "… et {count} autres.",
+    "messages": "Messages",
+    "copy": "Copier le rapport",
+    "copied": "Copié"
+  },
   "settings": {
     "title": "Réglages",
+    "general": "Général",
     "language": "Langue",
-    "autostart": "Lancer CloudSave à l'ouverture de session"
+    "autostart": "Lancer CloudSave à l'ouverture de session",
+    "account": "Compte Google",
+    "noAccount": "Aucun compte connecté.",
+    "connect": "Connecter un compte",
+    "reconnect": "Se reconnecter",
+    "checkConnection": "Vérifier la connexion",
+    "rclonePath": "Chemin de rclone",
+    "rclonePathHint": "Laissez vide pour utiliser le rclone trouvé sur cet ordinateur."
   },
-  "languages": { "en": "English", "fr": "Français" }
+  "languages": {
+    "en": "English",
+    "fr": "Français"
+  }
 }

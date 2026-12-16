@@ -1,5 +1,19 @@
 {
-  "app": { "title": "CloudSave" },
+  "app": {
+    "title": "CloudSave"
+  },
+  "nav": {
+    "backups": "Backups",
+    "journal": "Journal",
+    "settings": "Settings"
+  },
+  "common": {
+    "apply": "Apply",
+    "back": "Back",
+    "cancel": "Cancel",
+    "next": "Next",
+    "save": "Save"
+  },
   "state": {
     "idle": "Waiting for the first backup",
     "running": "Backing up",
@@ -11,12 +25,22 @@
     "quota_deferred": "Daily limit reached, resumes next run",
     "interrupted": "Interrupted"
   },
+  "dashboard": {
+    "title": "Backups",
+    "add": "Add a backup"
+  },
   "job": {
     "lastRun": "Last backup",
     "nextRun": "Next backup",
     "never": "never",
     "unknown": "not scheduled",
+    "pausedNext": "paused",
     "backupNow": "Back up now",
+    "pause": "Pause",
+    "resume": "Resume",
+    "edit": "Edit",
+    "journal": "Journal",
+    "reconnect": "Reconnect",
     "files": "{done} / {total} files",
     "filesDone": "{done} files"
   },
@@ -26,18 +50,188 @@
     "remote_config": "The Drive connection or destination is not configured.",
     "token_expired": "Access to Google Drive expired or was revoked. Reconnect your account.",
     "max_delete": "Stopped: too many files would have been deleted.",
-    "rclone": "The transfer failed. See the log for details.",
-    "internal": "Internal error. See the log for details."
+    "rclone": "The transfer failed. See the journal for details.",
+    "internal": "Internal error. See the journal for details."
   },
   "empty": {
-    "title": "No backup configured yet",
-    "hint": "Backups are created with cloudsave-cli for now; the setup wizard comes in a later version."
+    "title": "No backup yet",
+    "hint": "A backup copies a folder of this computer to Google Drive on a schedule. The assistant takes a few minutes.",
+    "start": "Set up my first backup"
   },
   "configError": "The configuration cannot be read: {message}",
+  "browser": {
+    "browse": "Browse…",
+    "up": "Up",
+    "use": "Use this folder",
+    "empty": "No sub-folders",
+    "loading": "Loading…",
+    "remotePlaceholder": "e.g. MyLaptop/Documents"
+  },
+  "tree": {
+    "expand": "Open folder",
+    "collapse": "Close folder",
+    "noSubfolders": "No sub-folders",
+    "chooseSource": "Choose the source folder first.",
+    "hint": "Ticked folders are backed up. Untick a folder to leave it out. New folders are backed up by default.",
+    "auto": {
+      "marker": "has a .nobackup file",
+      "cache_tag": "cache folder",
+      "pattern": "excluded by a rule"
+    }
+  },
+  "exclusions": {
+    "patterns": "Names to leave out everywhere (one per line)",
+    "patternsHint": "For example node_modules or *.tmp. They apply at any depth.",
+    "caches": "Leave out cache folders (those containing CACHEDIR.TAG)",
+    "marker": "Any folder that contains a file named {file} is left out too."
+  },
+  "mode": {
+    "copy": "Copy (recommended)",
+    "copyHint": "New and changed files are sent to Drive. Nothing is ever deleted on Drive.",
+    "sync": "Mirror",
+    "syncHint": "Drive becomes an exact copy of the source: files you delete or move locally are deleted on Drive too.",
+    "confirmText": "In mirror mode, files that disappear from the source are deleted from Drive. Are you sure?",
+    "confirmButton": "Yes, use mirror mode",
+    "maxDelete": "Safety limit: stop if more than this many files would be deleted"
+  },
+  "schedule": {
+    "frequency": "Frequency",
+    "daily": "Every day",
+    "weekly": "Every week",
+    "weekday": "Day",
+    "time": "Time",
+    "days": {
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
+    },
+    "profile": "Speed",
+    "profiles": {
+      "prudent": "Gentle",
+      "normal": "Normal",
+      "rapide": "Fast"
+    },
+    "acOnly": "Only when plugged in (laptops)",
+    "skipMetered": "Skip on a metered connection",
+    "catchUp": "If the computer is off at that time, the backup runs when it is back on."
+  },
+  "preview": {
+    "run": "Show what would be copied",
+    "running": "Checking…",
+    "hint": "Nothing is copied or deleted during the preview.",
+    "nothing": "Everything is already on Drive: nothing to copy.",
+    "copy": "{files} files to copy ({size})",
+    "delete": "{files} files would be deleted from Drive",
+    "fileErrors": "{count} files cannot be read and would be skipped.",
+    "examples": "Examples",
+    "failed": "The preview failed.",
+    "offline": "No network: the preview needs Google Drive."
+  },
+  "editor": {
+    "title": "Edit: {name}",
+    "basics": "What and where",
+    "name": "Name",
+    "source": "Folder to back up",
+    "destination": "Destination on Drive",
+    "exclusions": "What to leave out",
+    "mode": "Mode",
+    "schedule": "Schedule",
+    "preview": "Preview",
+    "advanced": "Advanced",
+    "advancedHint": "The command that will run, for information only.",
+    "missing": "Please fill in the name, the folder and the destination.",
+    "delete": "Delete this backup",
+    "deleteText": "The backup stops and its schedule is removed. Files already on Drive are not touched.",
+    "deleteConfirm": "Yes, delete it"
+  },
+  "wizard": {
+    "title": "Set up a backup",
+    "stepOf": "Step {n} of {total}",
+    "steps": {
+      "rclone": "rclone",
+      "google": "Google account",
+      "where": "What and where",
+      "exclusions": "What to leave out",
+      "schedule": "When",
+      "summary": "Summary"
+    },
+    "loading": "Loading…",
+    "rcloneReady": "rclone {version} is installed.",
+    "rclone": {
+      "ready": "rclone is ready.",
+      "not_found": "rclone was not found on this computer.",
+      "too_old": "The installed rclone is too old.",
+      "unusable": "The rclone program cannot be used."
+    },
+    "rcloneInstall": "Install rclone (see rclone.org/install), then check again. If it is installed in an unusual place, give its path.",
+    "checkAgain": "Check again",
+    "needRclone": "rclone must be installed first.",
+    "needAccount": "Connect your Google account first.",
+    "accountReady": "Google account connected ({name}).",
+    "namePlaceholder": "e.g. My documents",
+    "destinationHint": "A folder on your Drive. It is created if it does not exist.",
+    "excludedFolders": "Folders left out",
+    "backupAfter": "Run the first backup now",
+    "activate": "Activate this backup"
+  },
+  "connect": {
+    "intro": "CloudSave uses an OAuth client that you create in your own Google Cloud project. Give it here: Google's JSON file, or the client ID and secret.",
+    "guideTitle": "How do I create the client?",
+    "guide": {
+      "1": "Open console.cloud.google.com and create a project.",
+      "2": "Enable the Google Drive API for it.",
+      "3": "Configure the consent screen (Branding), then publish it to production, otherwise the sign-in expires after 7 days.",
+      "4": "Create credentials: OAuth client ID, type Desktop app.",
+      "5": "Download the JSON file, or copy the client ID and secret.",
+      "6": "Come back here and give them below. Google will warn that the app is not verified: that is expected for a personal project."
+    },
+    "file": "Google's JSON file",
+    "or": "or",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "reuse": "Sign in again with the client already saved.",
+    "start": "Sign in with Google",
+    "waiting": "Your browser was opened. Approve the access there, then come back.",
+    "noBrowser": "If nothing opened, open this address:",
+    "connected": "Connected to Google Drive.",
+    "cancelled": "Sign-in cancelled.",
+    "failed": "The sign-in failed.",
+    "retry": "Try again"
+  },
+  "journal": {
+    "title": "Journal",
+    "filter": "Backup",
+    "allJobs": "All backups",
+    "runningNow": "A backup is running.",
+    "empty": "Nothing has run yet.",
+    "preview": "preview",
+    "transferred": "{count} files sent",
+    "errors": "{count} files in error",
+    "problemFiles": "Files that could not be saved",
+    "more": "… and {count} more.",
+    "messages": "Messages",
+    "copy": "Copy the report",
+    "copied": "Copied"
+  },
   "settings": {
     "title": "Settings",
+    "general": "General",
     "language": "Language",
-    "autostart": "Start CloudSave when I log in"
+    "autostart": "Start CloudSave when I log in",
+    "account": "Google account",
+    "noAccount": "No account connected.",
+    "connect": "Connect an account",
+    "reconnect": "Reconnect",
+    "checkConnection": "Check the connection",
+    "rclonePath": "Path of rclone",
+    "rclonePathHint": "Leave empty to use the rclone found on this computer."
   },
-  "languages": { "en": "English", "fr": "Français" }
+  "languages": {
+    "en": "English",
+    "fr": "Français"
+  }
 }

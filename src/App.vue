@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { getSnapshot, onSnapshot, runJobNow, setAutostart, setLanguage } from "./api";
-import JobCard from "./components/JobCard.vue";
-import type { Language, Snapshot } from "./types";
+import { onNavigate, takePendingView } from "./api";
+import { flags, go, goByName, route } from "./nav";
+import { jobs, snapshot, startStore } from "./store";
+import Dashboard from "./views/Dashboard.vue";
+import JobEditor from "./views/JobEditor.vue";
+import Journal from "./views/Journal.vue";
+import Settings from "./views/Settings.vue";
+import Wizard from "./views/Wizard.vue";
 
 const { t, locale } = useI18n();
-
-const snapshot = ref<Snapshot | null>(null);
-// Errors of commands (e.g. cannot save the settings), shown under the title.
-const commandError = ref<string | null>(null);
 
 // The Rust side is the source of truth: the language comes from config.toml.
 watch(
@@ -19,61 +20,59 @@ watch(
   },
 );
 
-let stopListening: (() => void) | null = null;
+// First opening with nothing configured: start the assistant (once).
+watch(
+  () => [snapshot.value !== null, jobs.value.length] as const,
+  ([loaded, count]) => {
+    if (loaded && count === 0 && route.view === "dashboard" && !flags.wizardDismissed) go("wizard");
+  },
+);
 
+const stops: (() => void)[] = [];
 onMounted(async () => {
-  stopListening = await onSnapshot((next) => (snapshot.value = next));
-  snapshot.value = await getSnapshot();
+  stops.push(await startStore());
+  stops.push(await onNavigate(goByName));
+  // The tray menu may have asked for a screen before this window existed.
+  const pending = await takePendingView();
+  if (pending) goByName(pending);
 });
-onUnmounted(() => stopListening?.());
+onUnmounted(() => stops.forEach((stop) => stop()));
 
-const jobs = computed(() => snapshot.value?.overview.jobs ?? []);
-
-async function attempt(action: () => Promise<void>) {
-  commandError.value = null;
-  try {
-    await action();
-  } catch (error) {
-    commandError.value = String(error);
+const tab = computed(() => {
+  switch (route.view) {
+    case "journal":
+      return "journal";
+    case "settings":
+      return "settings";
+    default:
+      return "dashboard";
   }
-}
-
-const onLanguage = (event: Event) =>
-  attempt(() => setLanguage((event.target as HTMLSelectElement).value as Language));
-const onAutostart = (event: Event) =>
-  attempt(() => setAutostart((event.target as HTMLInputElement).checked));
+});
 </script>
 
 <template>
   <main v-if="snapshot">
-    <h1>{{ t("app.title") }}</h1>
+    <nav class="tabs">
+      <strong class="brand">{{ t("app.title") }}</strong>
+      <button type="button" :class="{ active: tab === 'dashboard' }" @click="go('dashboard')">
+        {{ t("nav.backups") }}
+      </button>
+      <button type="button" :class="{ active: tab === 'journal' }" @click="go('journal')">
+        {{ t("nav.journal") }}
+      </button>
+      <button type="button" :class="{ active: tab === 'settings' }" @click="go('settings')">
+        {{ t("nav.settings") }}
+      </button>
+    </nav>
 
     <p v-if="snapshot.config_error" class="banner error">
       {{ t("configError", { message: snapshot.config_error }) }}
     </p>
-    <p v-if="commandError" class="banner error">{{ commandError }}</p>
 
-    <section v-if="jobs.length > 0" class="jobs">
-      <JobCard v-for="job in jobs" :key="job.id" :job="job" @backup-now="attempt(() => runJobNow(job.id))" />
-    </section>
-    <section v-else-if="!snapshot.config_error" class="empty">
-      <h2>{{ t("empty.title") }}</h2>
-      <p>{{ t("empty.hint") }}</p>
-    </section>
-
-    <section class="settings">
-      <h2>{{ t("settings.title") }}</h2>
-      <label>
-        {{ t("settings.language") }}
-        <select :value="snapshot.language" @change="onLanguage">
-          <option value="en">{{ t("languages.en") }}</option>
-          <option value="fr">{{ t("languages.fr") }}</option>
-        </select>
-      </label>
-      <label class="check">
-        <input type="checkbox" :checked="snapshot.autostart" @change="onAutostart" />
-        {{ t("settings.autostart") }}
-      </label>
-    </section>
+    <Dashboard v-if="route.view === 'dashboard'" />
+    <Wizard v-else-if="route.view === 'wizard'" />
+    <JobEditor v-else-if="route.view === 'editor' && route.jobId" :key="route.jobId" :job-id="route.jobId" />
+    <Journal v-else-if="route.view === 'journal'" :key="route.jobId ?? 'all'" :job-id="route.jobId" />
+    <Settings v-else-if="route.view === 'settings'" />
   </main>
 </template>
