@@ -9,5 +9,6 @@ pub mod filters;
 pub mod fsutil;
 pub mod jobs;
 pub mod paths;
+pub mod rclone;
 
 pub use error::{Error, Result};

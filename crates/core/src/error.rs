@@ -5,6 +5,8 @@
 
 use std::path::PathBuf;
 
+use crate::rclone::RcloneVersion;
+
 /// Everything that can go wrong inside `cloudsave-core`.
 ///
 /// `#[derive(thiserror::Error)]` generates the boilerplate that makes this a
@@ -27,6 +29,25 @@ pub enum Error {
     /// The configuration can be read but a value is not acceptable.
     #[error("invalid configuration: {0}")]
     ConfigInvalid(String),
+
+    /// No rclone executable could be found.
+    #[error(
+        "rclone was not found. Install it (https://rclone.org/install/) and make sure the 'rclone' command is in your PATH"
+    )]
+    RcloneNotFound,
+
+    /// rclone is installed but older than what we need.
+    #[error(
+        "rclone {found} is too old: version {required} or newer is required. See https://rclone.org/install/ to install a recent version"
+    )]
+    RcloneTooOld {
+        found: RcloneVersion,
+        required: RcloneVersion,
+    },
+
+    /// The file answers to `rclone version` with something we cannot read.
+    #[error("{path} does not look like a working rclone (unreadable 'version' output)")]
+    RcloneUnusable { path: PathBuf },
 
     /// Neither XDG variables nor `$HOME` allow us to find the user directories.
     #[error(
