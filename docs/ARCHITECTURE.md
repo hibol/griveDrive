@@ -41,6 +41,11 @@ The backup never depends on the interface: closing the app does not stop it.
 | `overview` | What the app shows: every job's state plus one summary (`IconKind`) for the tray icon. Pure data, no I/O. |
 | `autostart` | The `~/.config/autostart/cloudsave.desktop` entry (starts the app hidden at login). Marker line: a foreign file is never touched. |
 | `launcher` | Starts `cloudsave-cli run <job>` in the background for "Back up now". |
+| `manage` | Create, edit, delete and pause jobs: saves `config.toml` first, then asks the scheduler to install the timer. A refused timer does not undo the save (`SavedJob.schedule_error`). |
+| `browse` | Folder lists for the window: local folders (with the ones we skip on our own, `.nobackup` and the like), Drive folders (`rclone lsjson --dirs-only`) and a size estimate. Paths typed by the person are checked (no `..`). |
+| `preview` | Dry run for the editor: "what would be copied?" without writing anything. |
+| `journal` | Reads past run logs back into a list and a per-run detail (files in trouble, messages). |
+| `setup` | Reports the rclone installation (found, too old, missing) for the wizard and settings. |
 | `scheduler` | The `Scheduler` trait and `SystemdScheduler`: generates `cloudsave-<id>.service` / `.timer` (`units`), drives `systemctl --user` (`systemd`). |
 
 ### What happens in `cloudsave-cli run <job>`
@@ -101,11 +106,36 @@ reopened at any time without losing anything, and a backup never needs it.
 | `state.rs` | `AppState` and `refresh()`: re-read everything; if something changed, update the tray and emit the event. |
 | `tray.rs` / `texts.rs` | The tray icon, its menu, and its short texts in English/French (the tray is native, so it cannot use `vue-i18n`). |
 | `watcher.rs` | File watching with the `notify` crate. |
-| `commands.rs` | The four functions the window can call: `get_snapshot`, `set_language`, `set_autostart`, `run_job_now`. |
+| `commands.rs` | Every function the window can call (listed by topic below). Slow ones are `async` and run on a worker thread. |
+| `api_error.rs` | The error shape sent to the window: a stable `code` (translated by the window as `errors.<code>`) plus the raw message. |
+
+Commands by topic:
+
+- **View**: `get_snapshot`, `take_pending_view` (the tray can ask for "Journal" before the window exists).
+- **Settings**: `set_language`, `set_autostart`, `set_rclone_path`, `get_rclone_settings`.
+- **Jobs**: `get_job`, `new_job`, `save_job`, `delete_job`, `set_job_paused`, `run_job_now`.
+- **Editor**: `preview_job`, `job_command`, `home_dir`, `list_local_dirs`, `list_source_dirs`, `dir_size`, `list_remote_dirs`.
+- **Journal**: `list_runs`, `run_detail`.
+- **Google**: `check_connection`, `start_connect`, `cancel_connect`. The sign-in runs in a thread and reports with the events `connect-url` and `connect-finished`; the app opens the browser itself (`xdg-open`, local addresses only). The client secret travels from the form to Rust and is never sent back.
 
 Frontend (`src/`): `api.ts` is the only file that calls Rust (`invoke`); `types.ts` mirrors
-the Rust data by hand; `App.vue` and `components/JobCard.vue` display; texts are in
-`locales/en.json` and `locales/fr.json` (English default).
+the Rust data by hand; `store.ts` holds the shared snapshot; `nav.ts` is a tiny router
+(no `vue-router`: five screens); texts are in `locales/en.json` and `locales/fr.json`
+(English default, no detection of the system language).
+
+| Screen | What it does |
+|---|---|
+| `Dashboard.vue` | One card per job (`JobCard.vue`): state, last/next run, "Back up now", pause. |
+| `Wizard.vue` | Six steps for the first job: rclone, Google account, where, exclusions, schedule, summary. |
+| `JobEditor.vue` | The same fields on one page, plus the preview and the exact command. |
+| `Journal.vue` | List of runs and the detail of the selected one. |
+| `Settings.vue` | Language, autostart, Google reconnect, rclone path. |
+
+Exclusion tree (`components/ExclusionTree.vue`, rules in `exclusions.ts`): folders load one
+level at a time; a folder is *included*, *excluded*, *inherited* (a parent is excluded: it
+cannot be re-included, we only exclude, never include) or *partial* (some descendants are
+excluded). Excluding a folder drops the now-redundant rules below it. `exclusions.test.ts`
+runs with `npm test` (Node's built-in test runner, no extra dependency).
 
 The window is **destroyed** when closed and created again when asked (tray "Open", second
 launch). Hiding it kept the web view in memory (~130 MB measured), which is a bad deal for a
@@ -181,6 +211,11 @@ program use the embedded `dist/` instead of the dev server; `npm run tauri build
   a tiny REST endpoint inside the program.
 - **Tauri event**: a message from Rust to the window (`app.emit("name", data)`), received in
   Vue with `listen("name", handler)`. Used to push a new `Snapshot` when something changed.
+- **`async` command and `spawn_blocking`**: a plain Tauri command runs on the thread that
+  draws the window, so a slow one (listing Drive, measuring a folder) would freeze it. An
+  `async` command runs elsewhere; the actual blocking work is handed to a worker thread
+  with `spawn_blocking` (our helper is called `blocking`). In Vue terms: do not `await`
+  heavy work on the UI thread.
 - **`State<T>` / `manage`**: shared data registered once in the Tauri builder and handed to
   every command that asks for it (like a singleton injected by the framework).
 - **`Mutex<T>`**: a box that only one thread can open at a time. `lock()` gives access; a

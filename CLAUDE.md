@@ -30,6 +30,7 @@ docs/          ARCHITECTURE.md, spikes.md
 ## Commandes (à compléter au fil du projet)
 ```bash
 npm install && npm run build      # once, and after any frontend change: src-tauri embeds dist/
+npm test                          # frontend unit tests (node:test, no extra dependency)
 cargo build --workspace
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings

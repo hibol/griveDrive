@@ -425,6 +425,35 @@ Limites connues :
 - Enregistrer la langue **réécrit tout `config.toml`** : les commentaires écrits à la main sont perdus.
 - Le premier démarrage sans configuration affiche « Aucune sauvegarde configurée » : les tâches se créent encore avec la ligne de commande (l'assistant est au jalon 4).
 
+## Jalon 4 — Interface complète
+
+Mêmes méthodes qu'au jalon 3 (Xvfb, bus privé, `HOME` factice, metacity, xdotool, captures), avec un faux « Drive » (backend `local`) et, pour l'assistant, un remote `type = drive` aux identifiants factices. Aucun nouveau paquet Rust ni npm : navigateur de dossiers écrit à la main, tests du frontend avec `node:test`.
+
+| Sujet | Constat |
+|---|---|
+| Commandes lentes | Une commande Tauri synchrone tourne sur le fil qui dessine la fenêtre. Lister Drive ou mesurer un dossier doit être `async` + `spawn_blocking`, sinon la fenêtre gèle. Fait pour toutes les commandes qui lancent rclone ou parcourent le disque. |
+| Arbre d'exclusions | Chargement paresseux, un niveau à la fois ; états inclus / exclu / hérité / partiel ; exclure un dossier supprime les règles devenues inutiles en dessous. Dossiers écartés d'office (`.nobackup`, `CACHEDIR.TAG`, motifs globaux) grisés avec la raison. Testé dans l'interface réelle et par 8 tests unitaires (`npm test`). |
+| Estimation de taille | Calculée à la demande, dossier par dossier, via une file (`sizeQueue.ts`) pour ne pas parcourir tout le disque d'un coup. |
+| Aperçu | « Que copierait-on ? » = `--dry-run` rclone, même filtre que la vraie exécution. Affiche aussi la ligne de commande exacte. |
+| Dossier Drive inexistant | `rclone lsjson` rend le code 3 : traité comme liste vide (la première sauvegarde crée le dossier). |
+| Jeton expiré | Détecté (`TokenExpired`) et affiché avec un message clair et un lien vers « Reconnecter ». Vu dans l'assistant et les réglages avec le faux remote. |
+| Enregistrement et systemd | La configuration est enregistrée **avant** de demander le timer. Si systemd refuse, la tâche existe quand même et un bandeau d'avertissement l'explique (`SavedJob.schedule_error`). Découvert parce qu'un échec ressemblait à « rien ne se passe ». |
+| Connexion Google | `rclone authorize` piloté par l'application, le navigateur est ouvert par `xdg-open` (adresses locales uniquement). Remote existant d'un autre type : refus d'écraser. « Annuler » arrête rclone et l'interface passe à « connexion annulée » (vérifié). |
+| Délais réseau | `lsjson` et `about` reçoivent `--contimeout 10s --timeout 20s` : sans cela, un réseau coupé laissait la fenêtre attendre plusieurs minutes. Non éprouvé avec un vrai réseau coupé. |
+| Journal | Relit les journaux d'exécution (marqueurs `# … run|dry-run job …`, `# finished: state=…`). Un passage sans ligne de fin est « interrompu », ou « en cours » si le verrou est tenu. |
+| Piège de test | Dans la session de test, « Se connecter avec Google » ouvre un **vrai Firefox** qui recouvre la fenêtre : mes premiers clics sur « Annuler » tombaient dessus et semblaient ne rien faire. Ce n'était pas un défaut de l'application. |
+
+Non vérifié (à tester sur votre Cinnamon) :
+- **Navigation réelle dans Google Drive** (seul le chemin « jeton expiré » a été vu) et la **connexion Google complète** dans le navigateur.
+- **Éléments « Pause » et « Journal » du menu de la barre système** (même raison qu'au jalon 3 : pas d'hôte StatusNotifier).
+- **Écran HiDPI**, et le **coût de l'estimation de taille** sur un très gros disque.
+- **`navigator.clipboard`** dans la vue web (bouton de copie de la commande).
+- Les dossiers cachés apparaissent dans le navigateur de dossiers (choix : on ne les masque pas, on exclut plutôt qu'on n'inclut).
+
+Limites connues :
+- Le bouton « Retour » de l'assistant déplace les boutons du pied de page.
+- Un bandeau d'erreur de l'éditeur peut sortir de l'écran si la page est défilée (on remonte la page, mais pas dans tous les cas).
+
 ## Reproduire les essais
 
 Les essais locaux n'ont besoin que de rclone. Dans un dossier temporaire :
