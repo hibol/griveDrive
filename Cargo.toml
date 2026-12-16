@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+# std::fs::File::try_lock (used for job locks) is stable since Rust 1.89.
+rust-version = "1.89"
+
+[workspace.lints.clippy]
+# CLAUDE.md: never call unwrap() outside tests. Tests opt out with #[allow].
+unwrap_used = "deny"

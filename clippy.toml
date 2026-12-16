@@ -1,0 +1,2 @@
+# Tests may use unwrap(): a panic is how a test reports failure.
+allow-unwrap-in-tests = true

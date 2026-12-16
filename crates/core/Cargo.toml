@@ -1,0 +1,15 @@
+[package]
+name = "cloudsave-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Backup logic (config, filters, rclone, status) shared by the CLI and the desktop app"
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

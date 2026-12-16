@@ -1,0 +1,13 @@
+[package]
+name = "cloudsave-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Command-line entry point started by the systemd timer"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
