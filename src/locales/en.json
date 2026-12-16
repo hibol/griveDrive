@@ -1,0 +1,43 @@
+{
+  "app": { "title": "CloudSave" },
+  "state": {
+    "idle": "Waiting for the first backup",
+    "running": "Backing up",
+    "ok": "Up to date",
+    "warning": "Done, some files skipped",
+    "error": "Failed",
+    "paused": "Paused",
+    "offline": "No network, will retry",
+    "quota_deferred": "Daily limit reached, resumes next run",
+    "interrupted": "Interrupted"
+  },
+  "job": {
+    "lastRun": "Last backup",
+    "nextRun": "Next backup",
+    "never": "never",
+    "unknown": "not scheduled",
+    "backupNow": "Back up now",
+    "files": "{done} / {total} files",
+    "filesDone": "{done} files"
+  },
+  "errors": {
+    "source_unavailable": "The source folder is missing, empty or unreadable. Is the disk mounted?",
+    "rclone_unavailable": "rclone is missing or too old.",
+    "remote_config": "The Drive connection or destination is not configured.",
+    "token_expired": "Access to Google Drive expired or was revoked. Reconnect your account.",
+    "max_delete": "Stopped: too many files would have been deleted.",
+    "rclone": "The transfer failed. See the log for details.",
+    "internal": "Internal error. See the log for details."
+  },
+  "empty": {
+    "title": "No backup configured yet",
+    "hint": "Backups are created with cloudsave-cli for now; the setup wizard comes in a later version."
+  },
+  "configError": "The configuration cannot be read: {message}",
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "autostart": "Start CloudSave when I log in"
+  },
+  "languages": { "en": "English", "fr": "Français" }
+}

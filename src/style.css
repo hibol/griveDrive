@@ -1,0 +1,70 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, "Noto Sans", "Segoe UI", sans-serif;
+  font-size: 15px;
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --text: #1f2328;
+  --muted: #636c76;
+  --border: #d8dce1;
+  --ok: #2e9e5b;
+  --running: #e08a1e;
+  --warning: #c99700;
+  --error: #d64545;
+  --paused: #7a7f87;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1d20;
+    --card: #25282c;
+    --text: #e6e8ea;
+    --muted: #9aa1a9;
+    --border: #3a3e44;
+  }
+}
+body { margin: 0; background: var(--bg); color: var(--text); }
+main { max-width: 640px; margin: 0 auto; padding: 16px 20px 32px; }
+h1 { font-size: 1.4rem; margin: 0 0 12px; }
+h2 { font-size: 1.05rem; margin: 0; }
+.jobs { display: grid; gap: 12px; }
+.job, .empty, .settings {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+.settings { margin-top: 20px; display: grid; gap: 10px; }
+.settings h2 { margin-bottom: 2px; }
+.job header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.badge {
+  font-size: 0.8rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--paused);
+  white-space: nowrap;
+}
+.state-ok .badge { background: var(--ok); }
+.state-running .badge { background: var(--running); }
+.state-warning .badge, .state-quota_deferred .badge, .state-interrupted .badge { background: var(--warning); }
+.state-error .badge { background: var(--error); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 10px 0; color: var(--muted); }
+dd { margin: 0; color: var(--text); }
+.progress { display: grid; gap: 4px; margin-top: 8px; color: var(--muted); font-size: 0.85rem; }
+progress { width: 100%; }
+.banner { padding: 8px 12px; border-radius: 8px; margin: 0 0 12px; }
+.error { color: var(--error); }
+.banner.error { border: 1px solid var(--error); }
+.detail { margin: 8px 0 0; }
+.empty p { color: var(--muted); }
+button, select {
+  font: inherit;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+button:not(:disabled):hover { border-color: var(--muted); cursor: pointer; }
+label { display: flex; align-items: center; gap: 10px; }
+label.check { gap: 8px; }

@@ -1,0 +1,43 @@
+{
+  "app": { "title": "CloudSave" },
+  "state": {
+    "idle": "En attente de la première sauvegarde",
+    "running": "Sauvegarde en cours",
+    "ok": "À jour",
+    "warning": "Terminée, certains fichiers ignorés",
+    "error": "Échec",
+    "paused": "En pause",
+    "offline": "Pas de réseau, nouvel essai plus tard",
+    "quota_deferred": "Limite quotidienne atteinte, reprise au prochain passage",
+    "interrupted": "Interrompue"
+  },
+  "job": {
+    "lastRun": "Dernière sauvegarde",
+    "nextRun": "Prochaine sauvegarde",
+    "never": "jamais",
+    "unknown": "non planifiée",
+    "backupNow": "Sauvegarder maintenant",
+    "files": "{done} / {total} fichiers",
+    "filesDone": "{done} fichiers"
+  },
+  "errors": {
+    "source_unavailable": "Le dossier source est absent, vide ou illisible. Le disque est-il monté ?",
+    "rclone_unavailable": "rclone est absent ou trop ancien.",
+    "remote_config": "La connexion à Drive ou la destination n'est pas configurée.",
+    "token_expired": "L'accès à Google Drive a expiré ou a été révoqué. Reconnectez votre compte.",
+    "max_delete": "Arrêtée : trop de fichiers auraient été supprimés.",
+    "rclone": "Le transfert a échoué. Consultez le journal pour le détail.",
+    "internal": "Erreur interne. Consultez le journal pour le détail."
+  },
+  "empty": {
+    "title": "Aucune sauvegarde configurée",
+    "hint": "Pour l'instant les sauvegardes se créent avec cloudsave-cli ; l'assistant de configuration viendra dans une prochaine version."
+  },
+  "configError": "La configuration est illisible : {message}",
+  "settings": {
+    "title": "Réglages",
+    "language": "Langue",
+    "autostart": "Lancer CloudSave à l'ouverture de session"
+  },
+  "languages": { "en": "English", "fr": "Français" }
+}
