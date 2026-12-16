@@ -20,3 +20,8 @@ export function goByName(name: string) {
 
 /** Small flags that outlive a screen. */
 export const flags = { wizardDismissed: false };
+
+/** Errors and warnings appear at the top of a screen: bring them into view. */
+export function showTop() {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}

@@ -14,6 +14,7 @@ import type {
   RcloneSettings,
   RunDetail,
   RunRecord,
+  SavedJob,
   SizeEstimate,
   Snapshot,
   SourceDir,
@@ -31,7 +32,7 @@ export const getRcloneSettings = () => invoke<RcloneSettings>("get_rclone_settin
 // ---- Jobs
 export const getJob = (jobId: string) => invoke<Job>("get_job", { jobId });
 export const newJob = () => invoke<Job>("new_job");
-export const saveJob = (job: Job) => invoke<Job>("save_job", { job });
+export const saveJob = (job: Job) => invoke<SavedJob>("save_job", { job });
 export const deleteJob = (jobId: string) => invoke<void>("delete_job", { jobId });
 export const setJobPaused = (jobId: string, paused: boolean) =>
   invoke<void>("set_job_paused", { jobId, paused });

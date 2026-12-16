@@ -42,9 +42,22 @@ pub fn make_job_id(name: &str, taken: &[String]) -> String {
     candidate
 }
 
+/// What [`save_job`] did.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct SavedJob {
+    pub job: Job,
+    /// The configuration is saved, but the timer could not be installed
+    /// (systemd missing, no user session...). The text is for the person.
+    pub schedule_error: Option<String>,
+}
+
 /// Add a job, or replace the one with the same id. A job with an empty id is
-/// new: its id is made from its name. Returns the saved job.
-pub fn save_job(paths: &AppPaths, scheduler: &dyn Scheduler, mut job: Job) -> Result<Job> {
+/// new: its id is made from its name.
+///
+/// The configuration is what the person asked for, so it is saved first. If
+/// the timer then cannot be installed, that is reported in `schedule_error`
+/// rather than as a failure: nothing the person typed is lost.
+pub fn save_job(paths: &AppPaths, scheduler: &dyn Scheduler, mut job: Job) -> Result<SavedJob> {
     let mut config = Config::load_or_default(paths)?;
     if job.id.is_empty() {
         let taken: Vec<String> = config.jobs.iter().map(|j| j.id.clone()).collect();
@@ -56,8 +69,14 @@ pub fn save_job(paths: &AppPaths, scheduler: &dyn Scheduler, mut job: Job) -> Re
         None => config.jobs.push(job.clone()),
     }
     config.save(paths)?; // validates the whole file first
-    scheduler.apply(&job)?;
-    Ok(job)
+    let schedule_error = scheduler.apply(&job).err().map(|e| e.to_string());
+    if let Some(message) = &schedule_error {
+        tracing::warn!("job '{}' saved but not scheduled: {message}", job.id);
+    }
+    Ok(SavedJob {
+        job,
+        schedule_error,
+    })
 }
 
 /// Remove a job from the configuration and remove its timer.
@@ -159,7 +178,8 @@ mod tests {
         let paths = paths(dir.path());
         let scheduler = RecordingScheduler::default();
         let saved = save_job(&paths, &scheduler, job("", "Work files")).unwrap();
-        assert_eq!(saved.id, "work-files");
+        assert_eq!(saved.job.id, "work-files");
+        assert!(saved.schedule_error.is_none());
         assert_eq!(Config::load(&paths).unwrap().jobs.len(), 1);
         assert_eq!(*scheduler.applied.borrow(), ["work-files"]);
     }
@@ -189,15 +209,16 @@ mod tests {
     }
 
     #[test]
-    fn a_scheduler_failure_is_reported_but_the_config_keeps_the_job() {
+    fn a_scheduler_failure_is_reported_but_the_job_is_saved() {
         let dir = tempfile::tempdir().unwrap();
         let paths = paths(dir.path());
         let scheduler = RecordingScheduler {
             fail_apply: true,
             ..RecordingScheduler::default()
         };
-        assert!(save_job(&paths, &scheduler, job("a", "A")).is_err());
-        // The user's input is not lost: it can be re-applied later.
+        let saved = save_job(&paths, &scheduler, job("a", "A")).unwrap();
+        assert!(saved.schedule_error.unwrap().contains("boom"));
+        // The user's input is not lost: the timer can be installed later.
         assert_eq!(Config::load(&paths).unwrap().jobs.len(), 1);
     }
 

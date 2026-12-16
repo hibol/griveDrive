@@ -198,3 +198,9 @@ export interface ApiError {
   kind: "token_expired" | "rclone_missing" | "error";
   message: string;
 }
+
+export interface SavedJob {
+  job: Job;
+  /** Set when the configuration is saved but the timer could not be installed. */
+  schedule_error: string | null;
+}

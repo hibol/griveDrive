@@ -12,7 +12,8 @@
     "back": "Précédent",
     "cancel": "Annuler",
     "next": "Suivant",
-    "save": "Enregistrer"
+    "save": "Enregistrer",
+    "close": "Fermer"
   },
   "state": {
     "idle": "En attente de la première sauvegarde",
@@ -146,7 +147,8 @@
     "missing": "Renseignez le nom, le dossier et la destination.",
     "delete": "Supprimer cette sauvegarde",
     "deleteText": "La sauvegarde s'arrête et son planning est retiré. Les fichiers déjà sur Drive ne sont pas touchés.",
-    "deleteConfirm": "Oui, la supprimer"
+    "deleteConfirm": "Oui, la supprimer",
+    "scheduleFailed": "La sauvegarde est enregistrée, mais son planning automatique n'a pas pu être installé : {message}"
   },
   "wizard": {
     "title": "Configurer une sauvegarde",

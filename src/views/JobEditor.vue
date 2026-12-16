@@ -7,7 +7,7 @@ import ModeFields from "../components/ModeFields.vue";
 import PathField from "../components/PathField.vue";
 import PreviewPanel from "../components/PreviewPanel.vue";
 import ScheduleFields from "../components/ScheduleFields.vue";
-import { go } from "../nav";
+import { go, showTop } from "../nav";
 import type { Job } from "../types";
 
 const props = defineProps<{ jobId: string }>();
@@ -15,6 +15,7 @@ const { t } = useI18n();
 
 const job = ref<Job | null>(null);
 const error = ref<string | null>(null);
+const warning = ref<string | null>(null);
 const saving = ref(false);
 const confirmDelete = ref(false);
 const command = ref<string | null>(null);
@@ -32,14 +33,22 @@ async function save() {
   error.value = null;
   if (!job.value.name.trim() || !job.value.source.trim() || !job.value.destination.trim()) {
     error.value = t("editor.missing");
+    showTop();
     return;
   }
   saving.value = true;
   try {
-    await saveJob(job.value);
-    go("dashboard");
+    const saved = await saveJob(job.value);
+    if (saved.schedule_error) {
+      // The changes are saved; only the automatic schedule is missing.
+      warning.value = t("editor.scheduleFailed", { message: saved.schedule_error });
+      showTop();
+    } else {
+      go("dashboard");
+    }
   } catch (e) {
     error.value = describeError(e).message;
+    showTop();
   } finally {
     saving.value = false;
   }
@@ -65,6 +74,10 @@ async function showCommand() {
       <h1>{{ t("editor.title", { name: job.name }) }}</h1>
     </div>
     <p v-if="error" class="banner error">{{ error }}</p>
+    <div v-if="warning" class="banner warn-box">
+      <p>{{ warning }}</p>
+      <button type="button" @click="go('dashboard')">{{ t("common.close") }}</button>
+    </div>
 
     <div class="card">
       <h2>{{ t("editor.basics") }}</h2>

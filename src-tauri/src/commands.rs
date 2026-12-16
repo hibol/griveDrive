@@ -129,7 +129,11 @@ pub fn new_job(state: State<AppState>) -> Job {
 }
 
 #[tauri::command]
-pub async fn save_job(app: AppHandle, state: State<'_, AppState>, job: Job) -> ApiResult<Job> {
+pub async fn save_job(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    job: Job,
+) -> ApiResult<manage::SavedJob> {
     let paths = state.paths().clone();
     let cli_path = state.cli_path.clone();
     let saved = blocking(move || {
@@ -137,7 +141,6 @@ pub async fn save_job(app: AppHandle, state: State<'_, AppState>, job: Job) -> A
         manage::save_job(&paths, &scheduler, job)
     })
     .await;
-    // Even when the timer could not be installed, the configuration changed.
     refresh(&app);
     saved
 }
@@ -332,6 +335,17 @@ pub fn start_connect(
     client: Option<ClientInput>,
 ) -> ApiResult<()> {
     let paths = state.paths().clone();
+    // Never overwrite a remote that is not a Google Drive one.
+    if let Some(existing) = auth::list_remotes(&paths)
+        .into_iter()
+        .find(|r| r.name == remote)
+    {
+        if existing.kind != "drive" {
+            return Err(ApiError::new(format!(
+                "'{remote}' already exists and is not a Google Drive account"
+            )));
+        }
+    }
     let client = resolve_client(&paths, &remote, client)?;
     let rclone = detect_rclone(&paths)?;
 
@@ -405,6 +419,7 @@ pub fn cancel_connect(state: State<AppState>) {
         .connect_cancel
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    tracing::info!("sign-in cancel requested (in progress: {})", slot.is_some());
     if let Some(cancel) = slot.as_ref() {
         cancel.store(true, Ordering::Relaxed);
     }

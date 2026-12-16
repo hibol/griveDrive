@@ -12,7 +12,8 @@
     "back": "Back",
     "cancel": "Cancel",
     "next": "Next",
-    "save": "Save"
+    "save": "Save",
+    "close": "Close"
   },
   "state": {
     "idle": "Waiting for the first backup",
@@ -146,7 +147,8 @@
     "missing": "Please fill in the name, the folder and the destination.",
     "delete": "Delete this backup",
     "deleteText": "The backup stops and its schedule is removed. Files already on Drive are not touched.",
-    "deleteConfirm": "Yes, delete it"
+    "deleteConfirm": "Yes, delete it",
+    "scheduleFailed": "The backup is saved, but its automatic schedule could not be set up: {message}"
   },
   "wizard": {
     "title": "Set up a backup",
