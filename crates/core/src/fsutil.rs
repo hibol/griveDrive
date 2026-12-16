@@ -4,8 +4,12 @@ use std::fs;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::error::{Error, Result};
+
+/// Distinguishes temporary files created by several threads of one process.
+static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Write `contents` to `path` so that readers never see a half-written file.
 ///
@@ -25,12 +29,13 @@ pub fn write_atomic(path: &Path, contents: &[u8], mode: u32) -> Result<()> {
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent).map_err(|e| io_err("cannot create folder for", e))?;
 
-    // The process id keeps two concurrent writers from sharing a temp file.
+    // Process id + counter: two concurrent writers never share a temp file.
     let file_name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let tmp_path = parent.join(format!(".{file_name}.tmp-{}", std::process::id()));
+    let unique = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let tmp_path = parent.join(format!(".{file_name}.tmp-{}-{unique}", std::process::id()));
 
     let write_tmp = || -> std::io::Result<()> {
         let mut file = fs::OpenOptions::new()
