@@ -2,6 +2,7 @@
 //! `cloudsave-cli` writes and starts that program on request; a backup never
 //! depends on this program running (CLAUDE.md, principle 1).
 
+mod api_error;
 mod commands;
 mod snapshot;
 mod state;
@@ -47,9 +48,29 @@ fn main() {
         .manage(AppState::new(paths, app_path))
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
+            commands::take_pending_view,
             commands::set_language,
             commands::set_autostart,
+            commands::set_rclone_path,
+            commands::get_rclone_settings,
+            commands::get_job,
+            commands::new_job,
+            commands::save_job,
+            commands::delete_job,
+            commands::set_job_paused,
             commands::run_job_now,
+            commands::preview_job,
+            commands::job_command,
+            commands::home_dir,
+            commands::list_local_dirs,
+            commands::list_source_dirs,
+            commands::dir_size,
+            commands::list_remote_dirs,
+            commands::list_runs,
+            commands::run_detail,
+            commands::check_connection,
+            commands::start_connect,
+            commands::cancel_connect,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

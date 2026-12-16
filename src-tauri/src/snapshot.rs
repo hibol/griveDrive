@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use cloudsave_core::auth::{list_remotes, RemoteInfo};
 use cloudsave_core::autostart;
 use cloudsave_core::config::{Config, Language};
 use cloudsave_core::overview::{IconKind, Overview};
@@ -22,6 +23,8 @@ use serde::Serialize;
 pub struct Snapshot {
     pub language: Language,
     pub autostart: bool,
+    /// Remotes known to our `rclone.conf` (name and type only).
+    pub remotes: Vec<RemoteInfo>,
     pub overview: Overview,
     /// Set when `config.toml` cannot be read; the window shows the message.
     pub config_error: Option<String>,
@@ -74,6 +77,7 @@ impl SnapshotBuilder {
         Snapshot {
             language: config.settings.language,
             autostart: autostart::is_enabled(&self.paths),
+            remotes: list_remotes(&self.paths),
             overview,
             config_error,
         }

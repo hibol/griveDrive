@@ -5,14 +5,15 @@
 //! not widen for long texts.
 
 use cloudsave_core::app::APP_DISPLAY_NAME;
+use cloudsave_core::manage;
 use cloudsave_core::overview::IconKind;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
-use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindowBuilder, Wry};
 
 use crate::snapshot::Snapshot;
-use crate::state::AppState;
+use crate::state::{refresh, AppState};
 use crate::texts;
 
 const ICON_OK: &[u8] = include_bytes!("../icons/tray-ok.png");
@@ -27,6 +28,8 @@ pub struct Tray {
     status: MenuItem<Wry>,
     open: MenuItem<Wry>,
     backup: MenuItem<Wry>,
+    pause: MenuItem<Wry>,
+    journal: MenuItem<Wry>,
     quit: MenuItem<Wry>,
 }
 
@@ -94,9 +97,16 @@ pub fn create(app: &AppHandle, snapshot: &Snapshot) -> tauri::Result<()> {
     )?;
     let open = MenuItem::with_id(app, "open", words.open, true, None::<&str>)?;
     let backup = MenuItem::with_id(app, "backup", words.backup_now, true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", pause_text(snapshot), true, None::<&str>)?;
+    let journal = MenuItem::with_id(app, "journal", words.journal, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", words.quit, true, None::<&str>)?;
     let line = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&status, &line, &open, &backup, &line, &quit])?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &status, &line, &open, &backup, &pause, &journal, &line, &quit,
+        ],
+    )?;
 
     let icon = TrayIconBuilder::with_id("main")
         .icon(icon_image(snapshot.overview.icon)?)
@@ -108,6 +118,8 @@ pub fn create(app: &AppHandle, snapshot: &Snapshot) -> tauri::Result<()> {
                 let state = app.state::<AppState>();
                 state.start_all_backups(&state.builder.build());
             }
+            "pause" => toggle_pause(app),
+            "journal" => open_view(app, "journal"),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -118,9 +130,41 @@ pub fn create(app: &AppHandle, snapshot: &Snapshot) -> tauri::Result<()> {
         status,
         open,
         backup,
+        pause,
+        journal,
         quit,
     });
     Ok(())
+}
+
+/// "Pause" while some job is active, "Resume" when every job is paused.
+fn pause_text(snapshot: &Snapshot) -> &'static str {
+    let words = texts::menu_texts(snapshot.language);
+    if snapshot.overview.icon == IconKind::Paused {
+        words.resume
+    } else {
+        words.pause
+    }
+}
+
+/// Pause every job, or resume them all if they are all paused.
+fn toggle_pause(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let paused_now = state.builder.build().overview.icon == IconKind::Paused;
+    if let Err(error) = manage::set_all_paused(state.paths(), !paused_now) {
+        tracing::error!("cannot change the pause state: {error}");
+    }
+    refresh(app);
+}
+
+/// Show the window on a given screen (`"journal"`...).
+pub fn open_view(app: &AppHandle, view: &str) {
+    let state = app.state::<AppState>();
+    *state.pending_view.lock().unwrap_or_else(|e| e.into_inner()) = Some(view.to_string());
+    // A window that is already open is told directly; a new one asks for
+    // `pending_view` when it starts.
+    let _ = app.emit(crate::state::NAVIGATE_EVENT, view);
+    show_main_window(app);
 }
 
 fn tooltip(snapshot: &Snapshot) -> String {
@@ -144,7 +188,10 @@ pub fn update(app: &AppHandle, snapshot: &Snapshot) {
     let _ = tray.status.set_text(texts::status_line(snapshot));
     let _ = tray.open.set_text(words.open);
     let _ = tray.backup.set_text(words.backup_now);
+    let _ = tray.journal.set_text(words.journal);
     let _ = tray.quit.set_text(words.quit);
+    let _ = tray.pause.set_text(pause_text(snapshot));
+    let _ = tray.pause.set_enabled(!snapshot.overview.jobs.is_empty());
 
     // "Back up now" makes no sense without any active job.
     let any_active = snapshot

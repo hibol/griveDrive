@@ -92,7 +92,7 @@ pub fn list_source_dirs(
 }
 
 /// `source` + a path typed like `/a/b`, refusing anything that could leave `source`.
-fn resolve_relative(source: &Path, relative: &str) -> Result<PathBuf> {
+pub fn resolve_relative(source: &Path, relative: &str) -> Result<PathBuf> {
     if relative.chars().any(|c| c.is_control()) {
         return Err(Error::InvalidPath("it contains a control character".into()));
     }

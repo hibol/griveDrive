@@ -1,7 +1,8 @@
 //! Shared state of the application and the single "something changed" step.
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 
 use cloudsave_core::launcher;
 use cloudsave_core::paths::AppPaths;
@@ -13,6 +14,8 @@ use crate::tray;
 
 /// Name of the event the window listens to.
 pub const SNAPSHOT_EVENT: &str = "snapshot-changed";
+/// Sent to an already open window to switch screen (tray "Journal").
+pub const NAVIGATE_EVENT: &str = "navigate";
 
 pub struct AppState {
     pub builder: SnapshotBuilder,
@@ -20,6 +23,11 @@ pub struct AppState {
     pub cli_path: PathBuf,
     /// The last snapshot sent out, to skip refreshes that change nothing.
     last: Mutex<Option<Snapshot>>,
+    /// Set while a Google sign-in is in progress; `true` cancels it.
+    pub connect_cancel: Mutex<Option<Arc<AtomicBool>>>,
+    /// The screen the window should open on (set by the tray menu, read once
+    /// by the window when it starts or by the "navigate" event).
+    pub pending_view: Mutex<Option<String>>,
 }
 
 impl AppState {
@@ -29,7 +37,13 @@ impl AppState {
             builder: SnapshotBuilder::new(paths, app_path, cli_path.clone()),
             cli_path,
             last: Mutex::new(None),
+            connect_cancel: Mutex::new(None),
+            pending_view: Mutex::new(None),
         }
+    }
+
+    pub fn paths(&self) -> &AppPaths {
+        self.builder.paths()
     }
 
     /// Start `cloudsave-cli run` for every job that is active and not already

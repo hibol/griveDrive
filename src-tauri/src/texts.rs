@@ -9,6 +9,9 @@ use crate::snapshot::Snapshot;
 pub struct MenuTexts {
     pub open: &'static str,
     pub backup_now: &'static str,
+    pub pause: &'static str,
+    pub resume: &'static str,
+    pub journal: &'static str,
     pub quit: &'static str,
 }
 
@@ -17,11 +20,17 @@ pub fn menu_texts(language: Language) -> MenuTexts {
         Language::En => MenuTexts {
             open: "Open CloudSave",
             backup_now: "Back up now",
+            pause: "Pause",
+            resume: "Resume",
+            journal: "View journal",
             quit: "Quit",
         },
         Language::Fr => MenuTexts {
             open: "Ouvrir CloudSave",
             backup_now: "Sauvegarder maintenant",
+            pause: "Mettre en pause",
+            resume: "Reprendre",
+            journal: "Voir le journal",
             quit: "Quitter",
         },
     }
@@ -111,6 +120,7 @@ mod tests {
         Snapshot {
             language,
             autostart: false,
+            remotes: Vec::new(),
             overview: Overview {
                 icon,
                 jobs,

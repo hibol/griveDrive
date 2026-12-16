@@ -155,6 +155,26 @@ pub struct Job {
 }
 
 impl Job {
+    /// A blank job with the safe defaults, for the "new backup" form. `id` and
+    /// `name` are empty (the id is made from the name when saving) and the
+    /// source is not chosen yet, so it does not pass [`validate`](Self::validate).
+    pub fn template(remote: &str) -> Job {
+        Job {
+            id: String::new(),
+            name: String::new(),
+            source: PathBuf::new(),
+            remote: remote.to_string(),
+            destination: String::new(),
+            mode: Mode::Copy,
+            enabled: true,
+            paused: false,
+            profile: Profile::Normal,
+            max_delete: default_max_delete(),
+            schedule: Schedule::default(),
+            exclude: Exclude::default(),
+        }
+    }
+
     /// Check every value. Called when loading and before saving, so the rest of
     /// the code can trust a `Job` it receives.
     pub fn validate(&self) -> Result<()> {
@@ -271,6 +291,15 @@ fn default_global_patterns() -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_template_is_safe_but_not_yet_valid() {
+        let job = Job::template("gdrive");
+        assert_eq!(job.mode, Mode::Copy);
+        assert!(job.enabled && !job.paused);
+        assert!(!job.exclude.global_patterns.is_empty());
+        assert!(job.validate().is_err(), "no name or source yet");
+    }
+
     use super::*;
 
     /// A valid job to start from in each test.
