@@ -20,6 +20,14 @@ pub enum Error {
         source: std::io::Error,
     },
 
+    /// `config.toml` exists but cannot be understood.
+    #[error("invalid configuration file {path}: {message}")]
+    ConfigParse { path: PathBuf, message: String },
+
+    /// The configuration can be read but a value is not acceptable.
+    #[error("invalid configuration: {0}")]
+    ConfigInvalid(String),
+
     /// Neither XDG variables nor `$HOME` allow us to find the user directories.
     #[error(
         "cannot find the home directory: neither {xdg_var} nor HOME is set to an absolute path"
