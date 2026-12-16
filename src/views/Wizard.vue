@@ -17,7 +17,7 @@ import ExclusionsSection from "../components/ExclusionsSection.vue";
 import PathField from "../components/PathField.vue";
 import PreviewPanel from "../components/PreviewPanel.vue";
 import ScheduleFields from "../components/ScheduleFields.vue";
-import { flags, go } from "../nav";
+import { flags, go, showTop } from "../nav";
 import { driveRemotes } from "../store";
 import type { Job, RcloneInfo } from "../types";
 
@@ -31,6 +31,9 @@ const job = ref<Job | null>(null);
 const error = ref<string | null>(null);
 const busy = ref(false);
 const backupAfter = ref(true);
+const warning = ref<string | null>(null);
+// A message about a missing field is stale as soon as the person edits the job.
+watch(job, () => (error.value = null), { deep: true });
 
 // --- step 1: rclone
 const rclone = ref<RcloneInfo | null>(null);
@@ -97,7 +100,8 @@ function problem(): string | null {
 }
 function next() {
   error.value = problem();
-  if (!error.value) index.value += 1;
+  if (error.value) showTop();
+  else index.value += 1;
 }
 function back() {
   error.value = null;
@@ -114,11 +118,17 @@ async function activate() {
   error.value = null;
   try {
     const saved = await saveJob(job.value);
-    if (backupAfter.value) await runJobNow(saved.id);
+    if (backupAfter.value) await runJobNow(saved.job.id);
     flags.wizardDismissed = true;
-    go("dashboard");
+    if (saved.schedule_error) {
+      warning.value = t("editor.scheduleFailed", { message: saved.schedule_error });
+      showTop();
+    } else {
+      go("dashboard");
+    }
   } catch (e) {
     error.value = describeError(e).message;
+    showTop();
   } finally {
     busy.value = false;
   }
@@ -132,6 +142,10 @@ async function activate() {
       <span class="muted">{{ t("wizard.stepOf", { n: index + 1, total: steps.length }) }}</span>
     </div>
     <p v-if="error" class="banner error">{{ error }}</p>
+    <div v-if="warning" class="banner warn-box">
+      <p>{{ warning }}</p>
+      <button type="button" @click="go('dashboard')">{{ t("common.close") }}</button>
+    </div>
 
     <div v-if="job" class="card">
       <h2>{{ t(`wizard.steps.${step}`) }}</h2>

@@ -330,6 +330,8 @@ pub fn check_connection(
     let output = Command::new(&rclone.binary)
         .arg("about")
         .arg(format!("{remote}:"))
+        // Do not leave the window waiting for minutes when the network is down.
+        .args(["--contimeout", "10s", "--timeout", "20s"])
         .arg("--config")
         .arg(paths.rclone_conf())
         .stdin(Stdio::null())

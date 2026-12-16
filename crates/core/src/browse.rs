@@ -206,6 +206,8 @@ pub fn list_remote_dirs(
         .arg("--no-mimetype")
         .arg("--retries")
         .arg("1")
+        // Do not leave the window waiting for minutes when the network is down.
+        .args(["--contimeout", "10s", "--timeout", "20s"])
         .arg("--config")
         .arg(paths.rclone_conf())
         .arg(format!("{remote}:{path}"))
