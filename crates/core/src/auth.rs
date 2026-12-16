@@ -218,10 +218,16 @@ pub fn authorize(
     extract_token(&output)
 }
 
-/// The `http://127.0.0.1:...` link in a line of rclone's messages, if any.
+/// The sign-in link in a line of rclone's messages, if any.
+///
+/// rclone prints the local address twice: once inside "Make sure your Redirect
+/// URL is set to "http://127.0.0.1:53682/" ..." (a reminder, not a link to
+/// open) and once as the real link, which ends with `/auth?state=...`. Only
+/// the second one must be handed to the caller (found in the real test).
 fn find_local_url(line: &str) -> Option<&str> {
     let start = line.find("http://127.0.0.1")?;
-    line[start..].split_whitespace().next()
+    let url = line[start..].split_whitespace().next()?;
+    url.contains("/auth?").then_some(url)
 }
 
 /// Pull the token out of `rclone authorize`'s output: from the first `{` to the
@@ -427,6 +433,9 @@ mod tests {
             Some("http://127.0.0.1:53682/auth?state=abc_DEF-1")
         );
         assert_eq!(find_local_url("NOTICE: Waiting for code..."), None);
+        // The reminder line printed by the real rclone 1.60.1 is not a link to open.
+        let reminder = r#"NOTICE: Make sure your Redirect URL is set to "http://127.0.0.1:53682/" in your custom config."#;
+        assert_eq!(find_local_url(reminder), None);
     }
 
     // ---- writing the remote
@@ -521,6 +530,7 @@ mod tests {
         let script = format!(
             r#"echo "$@" > "$(dirname "$0")/argv.txt"
 echo "$RCLONE_DRIVE_CLIENT_ID" > "$(dirname "$0")/env_id.txt"
+echo 'NOTICE: Make sure your Redirect URL is set to "http://127.0.0.1:53682/" in your custom config.' >&2
 echo "NOTICE: Please go to the following link: http://127.0.0.1:53682/auth?state=xyz" >&2
 echo "NOTICE: Waiting for code..." >&2
 printf '%s' '{TOKEN_OUTPUT}'"#

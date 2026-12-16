@@ -323,16 +323,31 @@ Constatations faites en écrivant le code (rclone 1.60.1, backend `local` sauf m
 | `flock` et `fork` | Un verrou `flock` est lié au fichier ouvert, et un `fork` en duplique le descripteur. Dans un programme à plusieurs threads, un autre thread qui lance un sous-processus fait paraître le verrou encore tenu quelques millisecondes après sa libération. Sans effet sur le CLI (un seul thread, descripteurs « close-on-exec »), mais cela a rendu les tests intermittents : ils attendent désormais brièvement. À garder en tête pour l'application Tauri (multi-threads). |
 | « Text file busy » | Même cause pour l'exécution d'un script fraîchement écrit dans un test : `ETXTBSY`. Les tests concernés réessaient. |
 
-### Non vérifié avec un vrai compte Google (à couvrir au test manuel guidé)
+### Test réel sur Google Drive (2026-12-16)
 
-Ces points n'ont pas pu être testés en local. Le code est écrit d'après la documentation de rclone et les tests utilisent des lignes **fabriquées** (indiquées comme telles dans les tests).
+Fait par le mainteneur sur son compte, avec le client OAuth publié (non vérifié), rclone 1.60.1, dossier de test de 1 fichier, mode `copy`.
 
-- **Message de la limite d'envoi journalière** (750 Go). `core::outcome` classe `quota_deferred` un code 7 dont le texte contient `uploadLimitExceeded`, `upload limit`, `rateLimitExceeded` ou `rate limit exceeded`. Raisonnement : avec `--drive-stop-on-upload-limit`, seule la limite journalière rend l'erreur fatale (code 7) ; les limites ordinaires sont réessayées par rclone. **À confirmer.**
-- **Message d'un jeton expiré ou révoqué.** Détecté par `invalid_grant`, `maybe it has expired` ou `config reconnect` (`TOKEN_MARKERS`). **À confirmer** (`rclone about` avec un jeton révoqué).
-- **Appel réel à Drive** avec le `rclone.conf` écrit par `core::auth::write_remote` (le format INI écrit à la main a été comparé à celui de `rclone config create`, pas encore exercé contre Google).
-- **Test de connexion** : `rclone about <remote>:` comme preuve que le jeton fonctionne, et comportement réel si l'onglet de consentement est fermé (le délai maximum de 5 minutes est testé avec un faux rclone).
-- **Coût de l'aperçu** : un `dry-run` sur Drive fait un listage complet ; coût en requêtes non mesuré.
-- **Perte de réseau en cours d'exécution** : classée `error`/`warning` selon les erreurs rclone, pas `offline` (seul le test préalable produit `offline`).
+| Vérifié | Résultat |
+|---|---|
+| `core::auth` : `rclone authorize` piloté par variables d'environnement, jeton récupéré | ✅ |
+| `rclone.conf` écrit à la main (INI) accepté par rclone | ✅ (`rclone about` répond : « Connection to Google Drive works ») |
+| `dry-run` puis `run` réels sur Drive | ✅ `ok`, 1 fichier transféré, 0 erreur |
+| `rclone.conf` en 0600, une seule section `[gdrive]`, `rclone.conf` habituel de l'utilisateur non modifié | ✅ |
+| Aucun jeton ni secret dans les journaux ni dans `status.json` | ✅ (recherche par motifs, aucun résultat) |
+
+Bug trouvé par ce test et corrigé : rclone affiche l'adresse `http://127.0.0.1:53682/` aussi dans la ligne de rappel « Make sure your Redirect URL is set to ... » ; elle était prise pour le lien de connexion et le navigateur s'ouvrait deux fois (la première sur une adresse terminée par un guillemet). Seul le lien contenant `/auth?` est maintenant transmis. Le test de `core::auth` rejoue les lignes réelles.
+
+À noter : le navigateur par défaut de la machine d'essai affiche des erreurs `zygote ... Broken pipe` sur le terminal au moment de l'ouverture. Elles viennent du navigateur lancé par `xdg-open`, pas de notre code ; sans effet.
+
+### Toujours non vérifié avec un vrai compte
+
+Le code est écrit d'après la documentation de rclone ; les tests utilisent des lignes **fabriquées** (signalées dans les tests).
+
+- **Message de la limite d'envoi journalière** (750 Go). `core::outcome` classe `quota_deferred` un code 7 dont le texte contient `uploadLimitExceeded`, `upload limit`, `rateLimitExceeded` ou `rate limit exceeded`. Raisonnement : avec `--drive-stop-on-upload-limit`, seule la limite journalière rend l'erreur fatale (code 7) ; les limites ordinaires sont réessayées par rclone. Non testable à la demande.
+- **Message d'un jeton expiré ou révoqué.** Détecté par `invalid_grant`, `maybe it has expired` ou `config reconnect` (`TOKEN_MARKERS`). À confirmer en révoquant l'accès dans le compte Google puis en lançant `run` ou `check_connection`.
+- **Fermeture de l'onglet de consentement** : le délai maximum de 5 minutes et l'annulation sont testés avec un faux rclone, pas avec un vrai navigateur.
+- **Coût de l'aperçu** : un `dry-run` sur un gros dossier Drive fait un listage complet ; coût en requêtes non mesuré (seulement 1 fichier essayé).
+- **Perte de réseau en cours d'exécution** : classée `error` ou `warning` selon les erreurs rclone, pas `offline` (seul le test préalable produit `offline`).
 - **`skip_on_metered`** : le champ existe dans la config mais n'est pas encore appliqué (prévu au jalon 2, avec les conditions du timer).
 
 ## Reproduire les essais
