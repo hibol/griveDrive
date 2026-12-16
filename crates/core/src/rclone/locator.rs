@@ -91,6 +91,29 @@ impl Rclone {
         }
         Ok(Self { binary, version })
     }
+
+    /// Backend type of a remote (`drive`, `local`...), if it is defined in
+    /// `config`. Uses `rclone listremotes --long`, which prints only names and
+    /// types. We never use `rclone config show`: it prints secrets in clear
+    /// (docs/spikes.md §2.2).
+    pub fn remote_type(&self, config: &Path, remote: &str) -> Option<String> {
+        let output = Command::new(&self.binary)
+            .arg("listremotes")
+            .arg("--long")
+            .arg("--config")
+            .arg(config)
+            .output()
+            .ok()?;
+        parse_remote_type(&String::from_utf8_lossy(&output.stdout), remote)
+    }
+}
+
+/// Find `remote` in the output of `listremotes --long` (lines like `gd:   drive`).
+fn parse_remote_type(output: &str, remote: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let (name, kind) = line.split_once(':')?;
+        (name == remote).then(|| kind.trim().to_string())
+    })
 }
 
 #[cfg(test)]
@@ -124,6 +147,15 @@ mod tests {
                 other => return other,
             }
         }
+    }
+
+    #[test]
+    fn reads_remote_types_from_listremotes_output() {
+        let output = "fake: local\ngd:   drive\n";
+        assert_eq!(parse_remote_type(output, "gd").as_deref(), Some("drive"));
+        assert_eq!(parse_remote_type(output, "fake").as_deref(), Some("local"));
+        assert_eq!(parse_remote_type(output, "other"), None);
+        assert_eq!(parse_remote_type("", "gd"), None);
     }
 
     #[test]

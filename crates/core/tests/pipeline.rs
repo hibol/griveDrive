@@ -55,7 +55,13 @@ fn env() -> Option<Env> {
     fs::create_dir_all(&dst).unwrap();
     // A dedicated rclone.conf with a "local" remote named `fake`.
     fs::create_dir_all(paths.config_dir()).unwrap();
-    fs::write(paths.rclone_conf(), "[fake]\ntype = local\n").unwrap();
+    // `fakedrive` is never contacted: it only exists so that a job can point at
+    // a remote that needs the network.
+    fs::write(
+        paths.rclone_conf(),
+        "[fake]\ntype = local\n\n[fakedrive]\ntype = drive\n",
+    )
+    .unwrap();
     Some(Env {
         _dir: dir,
         paths,
@@ -437,11 +443,21 @@ fn a_missing_rclone_stops_the_job_with_instructions() {
 fn no_network_is_offline_not_an_error() {
     let Some(env) = env() else { return };
     write(&env.src.join("a.txt"), "x");
-    let result = env.run_with_network(&env.job(Mode::Copy), RunKind::Real, false);
+    let mut job = env.job(Mode::Copy);
+    job.remote = "fakedrive".into();
+    let result = env.run_with_network(&job, RunKind::Real, false);
     assert!(matches!(result, RunResult::NotRun(NotRunReason::Offline)));
     assert_eq!(result.exit_code(), 0);
     assert_eq!(env.state(), RunState::Offline);
     assert!(files_in(&env.dst).is_empty());
+}
+
+#[test]
+fn a_local_remote_does_not_need_the_network() {
+    let Some(env) = env() else { return };
+    write(&env.src.join("a.txt"), "x");
+    let result = env.run_with_network(&env.job(Mode::Copy), RunKind::Real, false);
+    assert_eq!(finished_state(&result), RunState::Ok);
 }
 
 #[test]

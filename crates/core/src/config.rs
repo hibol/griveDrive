@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 use std::fs;
 use std::io::ErrorKind;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -11,9 +12,20 @@ use crate::fsutil::write_atomic;
 use crate::jobs::Job;
 use crate::paths::AppPaths;
 
+/// Application-wide settings (`[settings]` in `config.toml`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    /// Where to find rclone when it is not in the `PATH`.
+    /// (TOML has no "null": an absent value is simply left out of the file.)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rclone_path: Option<PathBuf>,
+}
+
 /// The whole content of `config.toml`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Config {
+    #[serde(default)]
+    pub settings: Settings,
     /// In TOML each job is a `[[jobs]]` table.
     #[serde(default)]
     pub jobs: Vec<Job>,
@@ -158,6 +170,22 @@ destination = "Backup"
             .exclude
             .global_patterns
             .contains(&"node_modules".to_string()));
+    }
+
+    #[test]
+    fn rclone_path_setting_round_trips_and_is_optional() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = test_paths(dir.path());
+        write_config(&paths, SPEC_EXAMPLE);
+        let mut config = Config::load(&paths).unwrap();
+        assert_eq!(config.settings.rclone_path, None);
+        config.settings.rclone_path = Some(PathBuf::from("/opt/rclone/rclone"));
+        config.save(&paths).unwrap();
+        let reloaded = Config::load(&paths).unwrap();
+        assert_eq!(
+            reloaded.settings.rclone_path,
+            Some(PathBuf::from("/opt/rclone/rclone"))
+        );
     }
 
     #[test]

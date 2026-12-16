@@ -107,7 +107,11 @@ pub fn run_job(ctx: &RunContext, job: &Job, kind: RunKind) -> Result<RunResult> 
         Ok(rclone) => rclone,
         Err(e) => return fail(ErrorKind::RcloneUnavailable, e.to_string()),
     };
-    if !ctx.network.is_online() {
+    // A `local` remote (used by the tests) needs no network. When the type is
+    // unknown we check anyway: that is the safe side.
+    let remote_type = rclone.remote_type(&ctx.paths.rclone_conf(), &job.remote);
+    let needs_network = remote_type.as_deref() != Some("local");
+    if needs_network && !ctx.network.is_online() {
         if real {
             store.update(&job.id, |s| {
                 s.state = RunState::Offline;
