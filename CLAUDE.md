@@ -29,11 +29,12 @@ docs/          ARCHITECTURE.md, spikes.md
 
 ## Commandes (à compléter au fil du projet)
 ```bash
+npm install && npm run build      # once, and after any frontend change: src-tauri embeds dist/
 cargo build --workspace
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
-npm install && npm run dev        # frontend seul
+npm run dev                       # frontend seul (dans un navigateur, sans Rust)
 npm run tauri dev                 # application complète
 npm run tauri build               # paquet .deb
 ```

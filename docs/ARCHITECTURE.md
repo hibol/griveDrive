@@ -15,7 +15,7 @@ systemd --user timer ──▶ cloudsave-cli run <job> ──▶ rclone ──�
 
 - `crates/core` (library): all the backup logic. No user interface.
 - `crates/cli` (binary `cloudsave-cli`): thin command-line wrapper around `core`.
-- `src-tauri` and `src/` (later): the desktop app. It only configures and displays.
+- `src-tauri` (binary `cloudsave`) and `src/` (Vue): the desktop app. It displays what the CLI wrote and starts the CLI on request.
 
 The backup never depends on the interface: closing the app does not stop it.
 
@@ -23,12 +23,12 @@ The backup never depends on the interface: closing the app does not stop it.
 
 | Module | Role |
 |---|---|
-| `app` | The application name (one constant, so it can be renamed). |
+| `app` | The application name, display name and CLI file name (constants, so a rename is a one-line change). |
 | `paths` | Where files live (XDG folders). Tests inject a temporary folder. |
 | `fsutil` | Atomic file writes (temporary file, then `rename`). |
 | `error` | The library error type. |
 | `jobs` | The job model (source, remote, mode, schedule, exclusions) and its validation. |
-| `config` | Reading and writing `config.toml` (atomic, validated before saving). |
+| `config` | Reading and writing `config.toml` (atomic, validated before saving), including the interface language (`en` by default, `fr`). |
 | `filters` | Generates the rclone filter file; escapes `* ? [ ] { } \`. |
 | `rclone` | Finding rclone and its version (`locator`, `version`), building the command (`command`), reading its JSON log (`log`). |
 | `outcome` | Turns rclone's exit code and log into a final state (`ok`, `warning`, `error`, `quota_deferred`...). |
@@ -38,6 +38,9 @@ The backup never depends on the interface: closing the app does not stop it.
 | `network` | "Is the network reachable?" check. |
 | `runner` | `run_job`: the whole sequence of one run. The only place that starts rclone. |
 | `auth` | Google connection through `rclone authorize`; writes our own `rclone.conf`. |
+| `overview` | What the app shows: every job's state plus one summary (`IconKind`) for the tray icon. Pure data, no I/O. |
+| `autostart` | The `~/.config/autostart/cloudsave.desktop` entry (starts the app hidden at login). Marker line: a foreign file is never touched. |
+| `launcher` | Starts `cloudsave-cli run <job>` in the background for "Back up now". |
 | `scheduler` | The `Scheduler` trait and `SystemdScheduler`: generates `cloudsave-<id>.service` / `.timer` (`units`), drives `systemctl --user` (`systemd`). |
 
 ### What happens in `cloudsave-cli run <job>`
@@ -74,6 +77,40 @@ fake one; `crates/core/tests/systemd_real.rs` (ignored by default) checks the re
 Each update takes `status.lock`, reads the file, changes one job, writes atomically. A job
 shown as `running` whose lock is no longer held (process killed, power cut) is read as
 `interrupted`. `next_run` is not written by the CLI: the app fills it in from systemd.
+
+## The desktop app (`src-tauri` + `src/`)
+
+The app keeps **no state of its own**: everything it shows is rebuilt from
+`config.toml`, `status.json`, the autostart entry and the scheduler. It can be closed and
+reopened at any time without losing anything, and a backup never needs it.
+
+```
+ config.toml ─┐
+ status.json ─┼─▶ SnapshotBuilder ─▶ Snapshot ─┬─▶ tray icon + menu (tray.rs, texts.rs)
+ autostart   ─┤   (snapshot.rs)                └─▶ window, event "snapshot-changed"
+ systemd     ─┘
+        ▲
+        └── watcher.rs: notices a change in status.json / config.toml (inotify),
+            and looks again every 10 s (a dead run is only visible through its lock)
+```
+
+| File | Role |
+|---|---|
+| `main.rs` | Builds the app: single-instance plugin, commands, tray, watcher. Keeps the app alive when the last window closes. `--hidden` starts without a window (used by autostart). |
+| `snapshot.rs` | `Snapshot` (what the window and tray need) and the builder. Next run times are asked to systemd at most once a minute. |
+| `state.rs` | `AppState` and `refresh()`: re-read everything; if something changed, update the tray and emit the event. |
+| `tray.rs` / `texts.rs` | The tray icon, its menu, and its short texts in English/French (the tray is native, so it cannot use `vue-i18n`). |
+| `watcher.rs` | File watching with the `notify` crate. |
+| `commands.rs` | The four functions the window can call: `get_snapshot`, `set_language`, `set_autostart`, `run_job_now`. |
+
+Frontend (`src/`): `api.ts` is the only file that calls Rust (`invoke`); `types.ts` mirrors
+the Rust data by hand; `App.vue` and `components/JobCard.vue` display; texts are in
+`locales/en.json` and `locales/fr.json` (English default).
+
+The window is **destroyed** when closed and created again when asked (tray "Open", second
+launch). Hiding it kept the web view in memory (~130 MB measured), which is a bad deal for a
+program that sits in the tray all day. `custom-protocol` is the Cargo feature that makes the
+program use the embedded `dist/` instead of the dev server; `npm run tauri build` sets it.
 
 ### Tests
 
@@ -139,3 +176,17 @@ shown as `running` whose lock is no longer held (process killed, power cut) is r
 - **`#[cfg(test)]`**: code compiled only when running `cargo test`.
 - **`Drop`**: when a value goes out of scope Rust runs its clean-up automatically. A job lock
   is released simply by letting the `JobLock` value go away.
+- **Tauri command (`#[tauri::command]`)**: a Rust function the Vue code can call with
+  `invoke("name", args)`. It returns a value (or an error text) as a promise. Think of it as
+  a tiny REST endpoint inside the program.
+- **Tauri event**: a message from Rust to the window (`app.emit("name", data)`), received in
+  Vue with `listen("name", handler)`. Used to push a new `Snapshot` when something changed.
+- **`State<T>` / `manage`**: shared data registered once in the Tauri builder and handed to
+  every command that asks for it (like a singleton injected by the framework).
+- **`Mutex<T>`**: a box that only one thread can open at a time. `lock()` gives access; a
+  "poisoned" mutex means a thread crashed while holding it, and `unwrap_or_else(|e| e.into_inner())`
+  takes the data anyway.
+- **`Send` / `Sync`**: markers the compiler uses to know a value may be moved to, or shared
+  with, another thread. A `Box<dyn Systemctl>` has neither, which is why the app builds its
+  scheduler on demand instead of storing it.
+- **Feature (Cargo)**: a compile-time switch declared in `Cargo.toml` (`custom-protocol`).

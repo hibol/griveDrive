@@ -392,6 +392,39 @@ Non vérifié :
 - **systemd 252 (LMDE 6)** : seul 257 a été essayé. Les directives utilisées sont anciennes, mais aucune vérification sur 252.
 - **Timers sans session ouverte** : les timers utilisateur ne tournent que pendant une session (pas de `enable-linger` en v1, SPEC §4.8).
 
+## Jalon 3 — Coquille Tauri
+
+Essais faits **sans toucher à votre bureau** : Xvfb + bus D-Bus privé (`dbus-run-session`) + `HOME` factice + gestionnaire de fenêtres `metacity` (pour fermer la fenêtre avec `wmctrl -c`) + `xdotool` pour cliquer. Binaire de débogage, rendu logiciel.
+
+| Sujet | Constat |
+|---|---|
+| Masquer ou détruire la fenêtre à la fermeture | Masquée, la fenêtre garde le processus `WebKitWebProcess` : **~130-140 Mo** résidents (visible ou non, mêmes chiffres). Détruite, ce processus disparaît ; il reste le programme (~170 Mo en débogage, non mesuré en version finale) et `WebKitNetworkProcess` (~67 Mo). **Décision : détruire à la fermeture, recréer à la demande** (menu « Ouvrir », second lancement). Démarrer avec `--hidden` ne lance alors aucun WebKit. Coût : environ une demi-seconde à la réouverture (non mesuré précisément). |
+| Garder l'application vivante sans fenêtre | Tauri quitte quand la dernière fenêtre se ferme. `RunEvent::ExitRequested { code: None }` (« dernière fenêtre fermée ») est refusé ; « Quitter » demande une sortie avec un code (`app.exit(0)`) et passe. Vérifié : le programme reste vivant après `wmctrl -c`. |
+| Instance unique (`tauri-plugin-single-instance` 2) | Second lancement : sortie en 0,07 s, la fenêtre de la première instance est (re)créée. Un second lancement avec `--hidden` n'ouvre rien. Vérifié sous X11 avec metacity, **pas sous Cinnamon**. |
+| `vue-i18n` sous CSP stricte | **Fonctionne** avec la CSP `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'` (sans `unsafe-eval`) : textes anglais, français, paramètres `{done}` rendus. Pas besoin de `@intlify/unplugin-vue-i18n`, aucune dépendance de plus. |
+| Démarrage automatique | Entrée `~/.config/autostart/cloudsave.desktop` écrite par la case à cocher (clic réel), validée par `desktop-file-validate`, supprimée au second clic. |
+| Chaîne complète | Clic « Sauvegarder maintenant » → commande Tauri → `cloudsave-cli run` → rclone (backend `local`) → `status.json` → surveillance (`notify`) → fenêtre mise à jour : vérifié, 5 fichiers copiés, état « À jour » affiché sans rafraîchir. |
+| Configuration illisible | `config.toml` invalide (clé en double, provoquée par erreur dans mon script de test) : le bandeau d'erreur s'affiche dans la fenêtre avec le message de l'analyseur, l'icône passe en erreur, l'application ne plante pas. |
+| Tâche « en cours » sans verrou | Un `status.json` qui dit `running` sans processus est affiché **« Interrompue »** (comportement voulu du jalon 1, revérifié dans l'interface). |
+| Langue | `[settings] language = "fr"` écrit dans `config.toml` pendant que la fenêtre est ouverte : la fenêtre passe en français en moins de 3 s (via la surveillance du fichier). Pas de détection de la langue du système (décision de l'utilisateur). |
+| `npm run tauri dev` | Fonctionne (`beforeDevCommand` compile aussi `cloudsave-cli`, car `tauri dev` ne construit que `src-tauri`). Le CLI Tauri réécrit `tauri-build = "2"` en `{ version = "2", features = [] }` dans `src-tauri/Cargo.toml` : écrit tel quel pour que `git status` reste propre. |
+| Binaire compilé avec `cargo build` seul | Il charge `devUrl` (« Could not connect to localhost: Connection refused »). Il faut `--features custom-protocol` (ce que fait `npm run tauri build`). Piège pour les tests manuels et pour le futur paquet. |
+| TypeScript 7 | `vue-tsc` plante avec TypeScript 7 (`ERR_PACKAGE_PATH_NOT_EXPORTED`) : `typescript` est épinglé en `~6.0`. À revoir quand `vue-tsc` le gérera. |
+| Icônes | Sources SVG dans `src-tauri/icons/svg/`, PNG 64 px générés par `src-tauri/icons/generate.sh` (Inkscape). Nuage bleu + pastille de l'état (coche, flèche, point d'exclamation, croix, pause), lisibles sur fond clair et sombre. 64 px pour un écran à 192 dpi ; la netteté réelle dans le panneau n'est **pas** vérifiée. |
+
+Non vérifié (à tester sur votre Cinnamon) :
+- **L'icône de la barre système elle-même** : le bus privé n'a pas d'hôte StatusNotifier, donc rien n'a pu être observé (ni icône, ni menu, ni texte d'état, ni info-bulle). Le code reprend ce qui marchait dans la sonde 1 (`TrayIconBuilder`, `set_icon`, `set_text`).
+- **Largeur du menu** : la sonde 1 avait vu que le menu ne s'élargit pas pour un texte plus long ; les lignes d'état font ≤ 28 caractères (testé), mais le comportement quand le texte change entre deux affichages (« À jour » → « 2 sauvegardes en échec ») n'est pas observé.
+- **Délai de démarrage** : dans mon environnement isolé la première fenêtre met ~26-34 s à apparaître, à cause de `xdg-desktop-portal` qui attend un service de secrets absent. Sur une vraie session ce délai devrait disparaître ; non confirmé.
+- **Mémoire en version finale** (`npm run tauri build`), et durée de réouverture de la fenêtre.
+- **Démarrage à l'ouverture de session** réel (le fichier est valide, mais aucun login n'a été fait).
+- **Écran HiDPI** : mise en page de la fenêtre non vue à 192 dpi.
+- **Bouton « Sauvegarder maintenant » du menu de la barre** : même code que le bouton de la fenêtre (`start_all_backups` ne couvre que les tâches actives), non cliqué faute d'icône.
+
+Limites connues :
+- Enregistrer la langue **réécrit tout `config.toml`** : les commentaires écrits à la main sont perdus.
+- Le premier démarrage sans configuration affiche « Aucune sauvegarde configurée » : les tâches se créent encore avec la ligne de commande (l'assistant est au jalon 4).
+
 ## Reproduire les essais
 
 Les essais locaux n'ont besoin que de rclone. Dans un dossier temporaire :

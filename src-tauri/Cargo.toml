@@ -14,7 +14,9 @@ name = "cloudsave"
 path = "src/main.rs"
 
 [build-dependencies]
-tauri-build = "2"
+# (the `features = []` form is what the Tauri CLI rewrites to; written here so
+# that `npm run tauri dev` does not modify the file)
+tauri-build = { version = "2", features = [] }
 
 [dependencies]
 cloudsave-core = { path = "../crates/core" }

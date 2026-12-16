@@ -2,7 +2,7 @@
 
 A Linux desktop application that automatically backs up a local folder to **Google Drive**. It does not reimplement the Drive API: it drives [rclone](https://rclone.org) and a systemd user timer, so backups keep running even when the application window is closed.
 
-> **Status: early development.** There is no release yet. Milestones 0 (technical spikes), 1 (core library and `cloudsave-cli`) and 2 (systemd scheduling) are finished; the desktop shell (window and tray icon) is next. The command line already backs up to Google Drive and can install its own timers; there is no desktop window yet.
+> **Status: early development.** There is no release yet. Milestones 0 (technical spikes), 1 (core library and `cloudsave-cli`), 2 (systemd scheduling) and 3 (desktop shell: window, tray icon, autostart) are finished; the full interface (setup wizard, exclusion tree, journal) is next. The command line already backs up to Google Drive and can install its own timers; the desktop app currently shows the state of the configured jobs and can start them.
 
 Website: <https://grive.chez-miette.xyz> (the static pages live in [`site/`](site/)).
 
@@ -24,6 +24,14 @@ The application asks you to sign in to your own Google account through the stand
 Read the full [Privacy Policy](https://grive.chez-miette.xyz/privacy.html).
 
 The use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
+
+## Running it from the sources
+
+```bash
+npm install
+npm run tauri dev        # the desktop app (window + tray icon), with live reload
+cargo run -p cloudsave-cli -- status   # the command line
+```
 
 ## Documentation
 
