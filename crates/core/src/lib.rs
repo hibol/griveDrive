@@ -14,6 +14,7 @@ pub mod outcome;
 pub mod paths;
 pub mod rclone;
 pub mod runlog;
+pub mod runner;
 pub mod status;
 
 pub use error::{Error, Result};
