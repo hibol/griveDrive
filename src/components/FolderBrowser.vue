@@ -33,23 +33,34 @@ function join(base: string, name: string): string {
 }
 const atTop = () => current.value === "" || current.value === "/";
 
+// Each load gets a number: if the person navigates again before an answer comes
+// back, the old answer is dropped (a slow Drive can answer out of order).
+let lastLoad = 0;
 async function refresh() {
+  const mine = ++lastLoad;
   loading.value = true;
   error.value = null;
+  // Never keep showing the previous folder's list under the new path: a click on
+  // it would be joined to the wrong folder (Drive:A/A/A).
+  names.value = [];
   try {
-    names.value = await props.load(current.value);
+    const found = await props.load(current.value);
+    if (mine === lastLoad) names.value = found;
   } catch (e) {
-    names.value = [];
-    error.value = describeError(e).kind === "token_expired" ? t("errors.token_expired") : describeError(e).message;
+    if (mine !== lastLoad) return;
+    const problem = describeError(e);
+    error.value = problem.kind === "token_expired" ? t("errors.token_expired") : problem.message;
   } finally {
-    loading.value = false;
+    if (mine === lastLoad) loading.value = false;
   }
 }
 function enter(name: string) {
+  if (loading.value) return;
   current.value = join(current.value, name);
   void refresh();
 }
 function up() {
+  if (loading.value) return;
   current.value = parentOf(current.value);
   void refresh();
 }
