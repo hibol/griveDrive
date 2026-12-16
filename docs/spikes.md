@@ -334,17 +334,29 @@ Fait par le mainteneur sur son compte, avec le client OAuth publié (non vérifi
 | `dry-run` puis `run` réels sur Drive | ✅ `ok`, 1 fichier transféré, 0 erreur |
 | `rclone.conf` en 0600, une seule section `[gdrive]`, `rclone.conf` habituel de l'utilisateur non modifié | ✅ |
 | Aucun jeton ni secret dans les journaux ni dans `status.json` | ✅ (recherche par motifs, aucun résultat) |
+| Accès révoqué dans le compte Google, puis `run` | ✅ état `error`, code de sortie 1, mais **mes marqueurs ne le reconnaissaient pas** (voir ci-dessous) |
+| Reconnexion avec `connect` après révocation | ✅ la section `[gdrive]` est remplacée, `config.toml` inchangé, le navigateur ne s'ouvre plus qu'une fois |
 
 Bug trouvé par ce test et corrigé : rclone affiche l'adresse `http://127.0.0.1:53682/` aussi dans la ligne de rappel « Make sure your Redirect URL is set to ... » ; elle était prise pour le lien de connexion et le navigateur s'ouvrait deux fois (la première sur une adresse terminée par un guillemet). Seul le lien contenant `/auth?` est maintenant transmis. Le test de `core::auth` rejoue les lignes réelles.
 
 À noter : le navigateur par défaut de la machine d'essai affiche des erreurs `zygote ... Broken pipe` sur le terminal au moment de l'ouverture. Elles viennent du navigateur lancé par `xdg-open`, pas de notre code ; sans effet.
+
+**Message réel d'un accès révoqué** (rclone 1.60.1, code de sortie 1, texte brut sur plusieurs lignes, aucune ligne JSON d'erreur) :
+
+```text
+Failed to create file system for "gdrive:CloudSaveTest": couldn't find root directory ID: googleapi: Error 401: Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential. See https://developers.google.com/identity/sign-in/web/devconsole-project.
+More details:
+Reason: authError, Message: Invalid Credentials
+```
+
+Les marqueurs de `TOKEN_MARKERS` incluent maintenant `autherror` et `invalid authentication credentials`. Le test `real_revoked_access_asks_for_reconnection` rejoue ce texte. `check_connection` (rclone about) utilise les mêmes marqueurs.
 
 ### Toujours non vérifié avec un vrai compte
 
 Le code est écrit d'après la documentation de rclone ; les tests utilisent des lignes **fabriquées** (signalées dans les tests).
 
 - **Message de la limite d'envoi journalière** (750 Go). `core::outcome` classe `quota_deferred` un code 7 dont le texte contient `uploadLimitExceeded`, `upload limit`, `rateLimitExceeded` ou `rate limit exceeded`. Raisonnement : avec `--drive-stop-on-upload-limit`, seule la limite journalière rend l'erreur fatale (code 7) ; les limites ordinaires sont réessayées par rclone. Non testable à la demande.
-- **Message d'un jeton expiré ou révoqué.** Détecté par `invalid_grant`, `maybe it has expired` ou `config reconnect` (`TOKEN_MARKERS`). À confirmer en révoquant l'accès dans le compte Google puis en lançant `run` ou `check_connection`.
+- **Jeton dont le `refresh_token` est refusé** (`invalid_grant`, « maybe it has expired », `config reconnect`) : marqueurs tirés de la documentation de rclone, pas observés. Le cas réel testé ci-dessus (accès révoqué, access token encore présent) donne un autre message, désormais reconnu.
 - **Fermeture de l'onglet de consentement** : le délai maximum de 5 minutes et l'annulation sont testés avec un faux rclone, pas avec un vrai navigateur.
 - **Coût de l'aperçu** : un `dry-run` sur un gros dossier Drive fait un listage complet ; coût en requêtes non mesuré (seulement 1 fichier essayé).
 - **Perte de réseau en cours d'exécution** : classée `error` ou `warning` selon les erreurs rclone, pas `offline` (seul le test préalable produit `offline`).

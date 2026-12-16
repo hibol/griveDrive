@@ -116,11 +116,22 @@ pub struct Outcome {
 
 // Fragments of rclone / Google messages, compared in lower case.
 //
-// UNVERIFIED against a real Drive account: Google does not document these
-// messages (docs/spikes.md §3.2). They come from rclone's documentation and
-// must be confirmed during the guided manual test (SPEC.md §8.1).
-pub(crate) const TOKEN_MARKERS: [&str; 3] =
-    ["invalid_grant", "maybe it has expired", "config reconnect"];
+// Confirmed on a real Drive account (2026-12-16): after the access was revoked,
+// rclone printed "...couldn't find root directory ID: googleapi: Error 401:
+// Request had invalid authentication credentials..." followed by the lines
+// "Reason: authError, Message: Invalid Credentials", with exit code 1.
+// The `invalid_grant` family (refresh token rejected once the access token has
+// expired) comes from rclone's documentation and is NOT yet observed.
+pub(crate) const TOKEN_MARKERS: [&str; 5] = [
+    "autherror",
+    "invalid authentication credentials",
+    "invalid_grant",
+    "maybe it has expired",
+    "config reconnect",
+];
+
+// UNVERIFIED against a real Drive account: Google does not document the
+// upload-limit message (docs/spikes.md §3.2). To be confirmed when it happens.
 const QUOTA_MARKERS: [&str; 4] = [
     "uploadlimitexceeded",
     "upload limit",
@@ -135,7 +146,7 @@ pub fn classify(exit_code: Option<i32>, summary: &RunSummary) -> Outcome {
     let errors = summary.error_count();
     let transferred_files = summary.transferred_files();
     let text = summary.searchable_text();
-    let first_message = || {
+    let last_message = || {
         summary
             .global_messages
             .last()
@@ -161,7 +172,11 @@ pub fn classify(exit_code: Option<i32>, summary: &RunSummary) -> Outcome {
     };
 
     if code != 0 && TOKEN_MARKERS.iter().any(|m| text.contains(m)) {
-        return error(ErrorKind::TokenExpired, first_message());
+        // The detail is a multi-line Google error; the kind is what matters.
+        return error(
+            ErrorKind::TokenExpired,
+            "Google rejected the stored credentials (access revoked or token expired)".to_string(),
+        );
     }
 
     match code {
@@ -188,7 +203,7 @@ pub fn classify(exit_code: Option<i32>, summary: &RunSummary) -> Outcome {
         },
         _ => error(
             ErrorKind::Rclone,
-            format!("rclone exited with code {code}: {}", first_message()),
+            format!("rclone exited with code {code}: {}", last_message()),
         ),
     }
 }
@@ -298,8 +313,22 @@ mod tests {
     }
 
     #[test]
-    fn a_revoked_token_asks_for_reconnection() {
-        // Fabricated from rclone's documentation.
+    fn real_revoked_access_asks_for_reconnection() {
+        // Captured from a real run after revoking the access in the Google account.
+        let summary = summary_of(&[
+            r#"{"level":"info","msg":"Starting transaction limiter: max 8 transactions/s with burst 1","source":"accounting/tpslimit.go:24"}"#,
+            r#"2026/12/16 11:02:18 Failed to create file system for "gdrive:CloudSaveTest": couldn't find root directory ID: googleapi: Error 401: Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential. See https://developers.google.com/identity/sign-in/web/devconsole-project."#,
+            "More details:",
+            "Reason: authError, Message: Invalid Credentials",
+        ]);
+        let outcome = classify(Some(1), &summary);
+        assert_eq!(outcome.state, RunState::Error);
+        assert_eq!(outcome.error.unwrap().kind, ErrorKind::TokenExpired);
+    }
+
+    #[test]
+    fn a_rejected_refresh_token_asks_for_reconnection() {
+        // Fabricated from rclone's documentation (not yet observed).
         let summary = summary_of(&[
             r#"2026/12/16 Failed to create file system: couldn't fetch token - maybe it has expired? - refresh with "rclone config reconnect gdrive:": oauth2: cannot fetch token: 400 Bad Request Response: {"error":"invalid_grant"}"#,
         ]);
