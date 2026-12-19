@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { describeError, runJobNow, setJobPaused } from "../api";
+import { describeError, runJobNow, setJobPaused, stopJob } from "../api";
 import JobCard from "../components/JobCard.vue";
 import { go } from "../nav";
 import { jobs } from "../store";
@@ -33,6 +33,7 @@ async function attempt(action: () => Promise<void>) {
         :key="job.id"
         :job="job"
         @backup-now="attempt(() => runJobNow(job.id))"
+        @stop="attempt(() => stopJob(job.id))"
         @toggle-pause="attempt(() => setJobPaused(job.id, !job.paused))"
         @edit="go('editor', job.id)"
         @journal="go('journal', job.id)"

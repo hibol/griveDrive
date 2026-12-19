@@ -7,6 +7,7 @@ import type { JobOverview } from "../types";
 const props = defineProps<{ job: JobOverview }>();
 defineEmits<{
   backupNow: [];
+  stop: [];
   edit: [];
   togglePause: [];
   journal: [];
@@ -82,9 +83,11 @@ function activeFileText(bytes: number, size: number): string {
     </dl>
 
     <div class="actions">
-      <button type="button" class="primary" :disabled="isRunning" @click="$emit('backupNow')">
+      <button v-if="!isRunning" type="button" class="primary" @click="$emit('backupNow')">
         {{ t("job.backupNow") }}
       </button>
+      <!-- A running backup cannot be started again, so the same place offers to stop it. -->
+      <button v-else type="button" class="danger" @click="$emit('stop')">{{ t("job.stop") }}</button>
       <button type="button" @click="$emit('togglePause')">
         {{ job.paused ? t("job.resume") : t("job.pause") }}
       </button>

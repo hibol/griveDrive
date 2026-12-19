@@ -33,7 +33,8 @@ The backup never depends on the interface: closing the app does not stop it.
 | `rclone` | Finding rclone and its version (`locator`, `version`), building the command (`command`), reading its JSON log (`log`). |
 | `outcome` | Turns rclone's exit code and log into a final state (`ok`, `warning`, `error`, `quota_deferred`...). |
 | `status` | `status.json`: what the CLI writes and the app reads. |
-| `lock` | One lock per job (no parallel runs) and one for `status.json`. |
+| `lock` | One lock per job (no parallel runs) and one for `status.json`. While a run is alive, its lock file also holds the process number of rclone. |
+| `stop` | Stops a running backup: reads that number (only from a held lock) and sends rclone SIGTERM. The CLI then records `interrupted` itself. Pausing a job does *not* stop a run in progress. |
 | `runlog` | The log file of each run, and its rotation (30 days / 20 MB per job). |
 | `network` | "Is the network reachable?" check. |
 | `runner` | `run_job`: the whole sequence of one run. The only place that starts rclone. |
@@ -113,7 +114,7 @@ Commands by topic:
 
 - **View**: `get_snapshot`, `take_pending_view` (the tray can ask for "Journal" before the window exists).
 - **Settings**: `set_language`, `set_autostart`, `set_rclone_path`, `get_rclone_settings`.
-- **Jobs**: `get_job`, `new_job`, `save_job`, `delete_job`, `set_job_paused`, `run_job_now`.
+- **Jobs**: `get_job`, `new_job`, `save_job`, `delete_job`, `set_job_paused`, `run_job_now`, `stop_job`.
 - **Editor**: `preview_job`, `job_command`, `home_dir`, `list_local_dirs`, `list_source_dirs`, `dir_size`, `list_remote_dirs`.
 - **Journal**: `list_runs`, `run_detail`.
 - **Google**: `check_connection`, `start_connect`, `cancel_connect`. The sign-in runs in a thread and reports with the events `connect-url` and `connect-finished`; the app opens the browser itself (`xdg-open`, local addresses only). The client secret travels from the form to Rust and is never sent back.

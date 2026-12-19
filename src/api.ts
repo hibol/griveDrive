@@ -37,6 +37,7 @@ export const deleteJob = (jobId: string) => invoke<void>("delete_job", { jobId }
 export const setJobPaused = (jobId: string, paused: boolean) =>
   invoke<void>("set_job_paused", { jobId, paused });
 export const runJobNow = (jobId: string) => invoke<void>("run_job_now", { jobId });
+export const stopJob = (jobId: string) => invoke<void>("stop_job", { jobId });
 export const previewJob = (job: Job) => invoke<Preview>("preview_job", { job });
 export const jobCommand = (job: Job) => invoke<string>("job_command", { job });
 

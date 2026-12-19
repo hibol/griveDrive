@@ -185,6 +185,18 @@ pub fn run_job_now(state: State<AppState>, job_id: String) -> ApiResult<()> {
     Ok(())
 }
 
+/// Ask the running backup of a job to stop (nothing is deleted; the next run
+/// carries on). Waits at most a few seconds, hence `async`.
+#[tauri::command]
+pub async fn stop_job(state: State<'_, AppState>, job_id: String) -> ApiResult<()> {
+    let paths = state.paths().clone();
+    blocking(move || {
+        cloudsave_core::stop::stop_job(&paths, &job_id)?;
+        Ok(())
+    })
+    .await
+}
+
 /// The preview (`--dry-run`) of a job, saved or not.
 #[tauri::command]
 pub async fn preview_job(state: State<'_, AppState>, job: Job) -> ApiResult<Preview> {

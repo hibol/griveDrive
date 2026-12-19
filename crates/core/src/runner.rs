@@ -80,7 +80,7 @@ pub fn run_job(ctx: &RunContext, job: &Job, kind: RunKind) -> Result<RunResult> 
     let store = StatusStore::new(ctx.paths);
 
     // 1. Lock: a second run of the same job leaves without an error.
-    let Some(_lock) = JobLock::try_acquire(ctx.paths, &job.id)? else {
+    let Some(lock) = JobLock::try_acquire(ctx.paths, &job.id)? else {
         return Ok(RunResult::AlreadyRunning);
     };
 
@@ -151,7 +151,7 @@ pub fn run_job(ctx: &RunContext, job: &Job, kind: RunKind) -> Result<RunResult> 
     }
 
     // 6-7. Run rclone and translate the result.
-    match execute(ctx, job, kind, &rclone, &store) {
+    match execute(ctx, job, kind, &rclone, &store, &lock) {
         Ok((outcome, summary)) => {
             if real {
                 record_outcome(&store, &job.id, &outcome)?;
@@ -204,6 +204,7 @@ fn execute(
     kind: RunKind,
     rclone: &Rclone,
     store: &StatusStore,
+    lock: &JobLock,
 ) -> Result<(Outcome, RunSummary)> {
     let real = kind == RunKind::Real;
     let today = chrono::Local::now().date_naive();
@@ -239,6 +240,9 @@ fn execute(
             path: rclone.binary.clone(),
             source,
         })?;
+
+    // Lets "Stop" find the process (stop.rs).
+    lock.record_pid(child.id());
 
     let mut summary = RunSummary::default();
     if let Some(stderr) = child.stderr.take() {
@@ -276,6 +280,7 @@ fn execute(
         path: rclone.binary.clone(),
         source,
     })?;
+    lock.clear_pid();
     let outcome = classify(exit.code(), &summary);
     log.line(&format!(
         "# finished: state={}, exit code={:?}",

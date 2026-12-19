@@ -16,6 +16,7 @@ use cloudsave_core::rclone::{PathLocator, RunKind};
 use cloudsave_core::runner::{run_job, NotRunReason, RunContext, RunResult};
 use cloudsave_core::scheduler::{fill_next_runs, Scheduler, SystemdScheduler};
 use cloudsave_core::status::{JobStatus, StatusStore};
+use cloudsave_core::stop::{stop_job, StopResult};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -33,6 +34,11 @@ enum Command {
     },
     /// Show what a job would copy or delete, without changing anything.
     DryRun {
+        /// Identifier of the job, as in config.toml.
+        job_id: String,
+    },
+    /// Stop a backup that is running (what was already sent stays on Drive).
+    Stop {
         /// Identifier of the job, as in config.toml.
         job_id: String,
     },
@@ -94,6 +100,7 @@ fn run(cli: Cli) -> Result<u8> {
         }
         Command::Run { job_id } => run_command(&job_id, RunKind::Real),
         Command::DryRun { job_id } => run_command(&job_id, RunKind::DryRun),
+        Command::Stop { job_id } => stop_command(&job_id),
         Command::Status { job_id, json } => status_command(job_id.as_deref(), json),
         Command::Schedule { action } => schedule_command(action),
     }
@@ -123,6 +130,15 @@ fn run_command(job_id: &str, kind: RunKind) -> Result<u8> {
     print_result(job_id, kind, &result);
     // An exit code is a number between 0 and 255; ours are 0 or 1.
     Ok(u8::try_from(result.exit_code()).unwrap_or(1))
+}
+
+fn stop_command(job_id: &str) -> Result<u8> {
+    let paths = AppPaths::from_env()?;
+    match stop_job(&paths, job_id)? {
+        StopResult::NotRunning => println!("job '{job_id}' is not running"),
+        StopResult::Requested => println!("job '{job_id}': stop requested, rclone is ending"),
+    }
+    Ok(0)
 }
 
 fn known_ids(config: &Config) -> String {

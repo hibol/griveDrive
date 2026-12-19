@@ -37,6 +37,7 @@
     "unknown": "not scheduled",
     "pausedNext": "paused",
     "backupNow": "Back up now",
+    "stop": "Stop",
     "pause": "Pause",
     "resume": "Resume",
     "edit": "Edit",

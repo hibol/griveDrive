@@ -59,6 +59,7 @@ fn main() {
             commands::delete_job,
             commands::set_job_paused,
             commands::run_job_now,
+            commands::stop_job,
             commands::preview_job,
             commands::job_command,
             commands::home_dir,

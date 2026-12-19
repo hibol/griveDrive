@@ -68,6 +68,10 @@ pub enum Error {
         source: std::io::Error,
     },
 
+    /// A running backup could not be asked to stop.
+    #[error("cannot stop the backup: {0}")]
+    Stop(String),
+
     /// No job has this id.
     #[error("no job named '{0}'")]
     UnknownJob(String),

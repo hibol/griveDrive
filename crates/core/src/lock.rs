@@ -13,6 +13,7 @@
 //! Multi-threaded tests are, so they wait briefly instead of checking once.
 
 use std::fs::{File, OpenOptions, TryLockError};
+use std::os::unix::fs::FileExt;
 use std::path::Path;
 
 use crate::error::{Error, Result};
@@ -21,8 +22,9 @@ use crate::paths::AppPaths;
 /// Holding this value means holding the lock; dropping it releases the lock.
 #[derive(Debug)]
 pub struct JobLock {
-    // Never read: the lock lives as long as this file stays open.
-    _file: File,
+    // The lock lives as long as this file stays open. We also write into it
+    // the number of the rclone process of the run (see `record_pid`).
+    file: File,
 }
 
 impl JobLock {
@@ -31,7 +33,12 @@ impl JobLock {
         let path = paths.job_lock_file(job_id);
         let file = open_lock_file(&path)?;
         match file.try_lock() {
-            Ok(()) => Ok(Some(JobLock { _file: file })),
+            Ok(()) => {
+                // Whatever an earlier run left in the file is outdated.
+                let lock = JobLock { file };
+                lock.clear_pid();
+                Ok(Some(lock))
+            }
             Err(TryLockError::WouldBlock) => Ok(None),
             Err(TryLockError::Error(source)) => Err(Error::Io {
                 action: "cannot lock",
@@ -39,6 +46,44 @@ impl JobLock {
                 source,
             }),
         }
+    }
+
+    /// Write the process number of rclone into the lock file, so that the
+    /// application can ask rclone to stop (`stop.rs`). Best effort: failing
+    /// to write it only means that "Stop" cannot work for this run.
+    pub fn record_pid(&self, pid: u32) {
+        let text = pid.to_string();
+        let written = self
+            .file
+            .set_len(0)
+            .and_then(|()| self.file.write_all_at(text.as_bytes(), 0));
+        if let Err(e) = written {
+            tracing::warn!("cannot record the rclone process number: {e}");
+        }
+    }
+
+    /// Forget the recorded process number (rclone is gone).
+    pub fn clear_pid(&self) {
+        if let Err(e) = self.file.set_len(0) {
+            tracing::warn!("cannot clear the rclone process number: {e}");
+        }
+    }
+
+    /// The rclone process of the run in progress. `None` when no run is alive,
+    /// or when it has not started rclone yet. Only a *held* lock is trusted:
+    /// the number left by a dead run would be outdated (and could belong to
+    /// an unrelated process by now).
+    pub fn running_pid(paths: &AppPaths, job_id: &str) -> Result<Option<u32>> {
+        if !Self::is_held(paths, job_id)? {
+            return Ok(None);
+        }
+        let path = paths.job_lock_file(job_id);
+        let text = std::fs::read_to_string(&path).map_err(|source| Error::Io {
+            action: "cannot read",
+            path,
+            source,
+        })?;
+        Ok(text.trim().parse().ok())
     }
 
     /// Is a run of this job alive right now?

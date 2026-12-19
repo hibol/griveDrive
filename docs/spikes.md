@@ -468,6 +468,17 @@ Choix : au plus 5 fichiers (`MAX_ACTIVE_FILES`) dans `status.json`, champ `progr
 
 Vérifié de bout en bout : `cloudsave-cli run` sur un job `local` limité à 20 Mo/s ; `status.json` contient les 4 fichiers en cours avec des octets qui progressent d'un relevé à l'autre. **Non vérifié** : l'aspect de la liste dans la fenêtre (HiDPI, noms très longs) et le comportement sur Drive (le champ vient du moteur d'accounting de rclone, donc attendu identique).
 
+## Bouton « Arrêter » (hors jalon)
+
+Constat qui l'a motivé (essai réel sur Drive) : **« Pause » n'arrête pas une sauvegarde en cours**, elle écrit seulement `paused = true` pour les passages suivants ; le `rclone` lancé continuait d'envoyer.
+
+Choix : l'application demande à **rclone** de s'arrêter (SIGTERM), sans toucher au CLI. Le CLI voit rclone se terminer (code de sortie `None`, signal) et écrit lui-même l'état `interrupted`, comme pour toute autre coupure. Rien n'est supprimé ; le passage suivant reprend (rclone saute les fichiers déjà à jour).
+- Le numéro du processus rclone est écrit dans le fichier de verrou du job (`jobs/<id>.lock`) après le lancement, et effacé à la fin. Il n'est lu que si le verrou est **tenu** : le numéro d'une exécution morte ne sert jamais.
+- Le signal passe par la commande système `kill -s TERM <pid>` (tableau d'arguments, pas de shell) pour ne pas ajouter de dépendance (`libc`, `nix`) pour un seul signal.
+- `cloudsave-cli stop <job>` fait la même chose en ligne de commande ; le bouton « Arrêter » remplace « Sauvegarder maintenant » tant que le job tourne.
+
+Vérifié : test d'intégration avec un faux rclone qui dort 30 s (arrêt, état `interrupted`, plus rien en cours), et essai réel `cloudsave-cli run` puis `stop` avec un rclone `local` ralenti. **Non vérifié** : le bouton dans la fenêtre, et l'arrêt d'un envoi vers Drive pendant un gros fichier (rclone doit abandonner proprement le transfert en cours ; on suppose qu'un fichier inachevé est renvoyé en entier au passage suivant, sans l'avoir vérifié). Limite : un arrêt demandé alors que l'exécution vérifie encore le réseau attend jusqu'à 10 s que rclone soit lancé.
+
 ## Reproduire les essais
 
 Les essais locaux n'ont besoin que de rclone. Dans un dossier temporaire :

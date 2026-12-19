@@ -639,3 +639,74 @@ fn folder_names_with_edge_spaces_and_dots_can_be_excluded() {
         BTreeSet::from(["trailing/kept.txt".to_string()])
     );
 }
+
+// ------------------------------------------------------------------- stopping
+
+#[test]
+fn stop_ends_a_running_backup_and_records_it_as_interrupted() {
+    use cloudsave_core::stop::{stop_job, StopResult};
+
+    let Some(env) = env() else { return };
+    write(&env.src.join("a.txt"), "x");
+    // A fake rclone that answers the two quick questions and then "works" for
+    // 30 seconds, like a long upload. `exec` makes `sleep` take its place, so
+    // the process number written by the runner is the one to signal.
+    let bin = tempfile::tempdir().unwrap();
+    let script = bin.path().join("rclone");
+    fs::write(
+        &script,
+        "#!/bin/sh\ncase \"$1\" in\n  version) echo 'rclone v1.60.1' ;;\n  listremotes) echo 'fake: local' ;;\n  *) exec sleep 30 ;;\nesac\n",
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let path_var = bin.path().to_string_lossy().into_owned();
+    let job = env.job(Mode::Copy);
+    let paths = env.paths.clone();
+
+    let started = std::time::Instant::now();
+    std::thread::scope(|scope| {
+        // The run context is built inside the thread: it holds references to
+        // objects that are not meant to be shared between threads.
+        let run = scope.spawn(|| {
+            let locator = PathLocator {
+                path_var: Some(path_var.clone()),
+                configured: None,
+            };
+            let network = FakeNetwork(true);
+            let metered = FakeMetered(false);
+            let ctx = RunContext {
+                paths: &paths,
+                locator: &locator,
+                network: &network,
+                metered: &metered,
+            };
+            run_job(&ctx, &job, RunKind::Real).unwrap()
+        });
+        // `stop_job` waits for the run to have started rclone.
+        let mut stopped = None;
+        for _ in 0..100 {
+            match stop_job(&env.paths, "test").unwrap() {
+                StopResult::Requested => {
+                    stopped = Some(StopResult::Requested);
+                    break;
+                }
+                // The thread may not have taken the lock yet.
+                StopResult::NotRunning => std::thread::sleep(std::time::Duration::from_millis(50)),
+            }
+        }
+        assert_eq!(stopped, Some(StopResult::Requested));
+        let result = run.join().unwrap();
+        assert_eq!(finished_state(&result), RunState::Interrupted);
+    });
+    assert!(
+        started.elapsed().as_secs() < 20,
+        "the fake sleep was not cut"
+    );
+    assert_eq!(env.state(), RunState::Interrupted);
+    // Nothing is running any more.
+    assert_eq!(
+        stop_job(&env.paths, "test").unwrap(),
+        StopResult::NotRunning
+    );
+}

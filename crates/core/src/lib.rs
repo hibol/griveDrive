@@ -26,6 +26,7 @@ pub mod runner;
 pub mod scheduler;
 pub mod setup;
 pub mod status;
+pub mod stop;
 
 pub use error::{Error, Result};
 
