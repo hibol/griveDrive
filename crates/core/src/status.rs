@@ -76,6 +76,20 @@ pub struct ErrorInfo {
     pub message: String,
 }
 
+/// At most this many files are listed, so `status.json` stays small even when
+/// rclone transfers many files at once.
+pub const MAX_ACTIVE_FILES: usize = 5;
+
+/// A file being transferred right now.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActiveFile {
+    /// Path relative to the source folder.
+    pub name: String,
+    pub bytes: u64,
+    /// 0 when rclone does not know the size yet.
+    pub size: u64,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Progress {
     pub bytes: u64,
@@ -84,6 +98,10 @@ pub struct Progress {
     pub total_files: u64,
     pub speed_bps: u64,
     pub eta_s: Option<u64>,
+    /// Files in transfer (a few at most). `default` lets us read a
+    /// `status.json` written before this field existed.
+    #[serde(default)]
+    pub active: Vec<ActiveFile>,
 }
 
 impl From<&Stats> for Progress {
@@ -96,6 +114,17 @@ impl From<&Stats> for Progress {
             total_files: stats.total_transfers,
             speed_bps: stats.speed as u64,
             eta_s: stats.eta.map(|seconds| seconds as u64),
+            active: stats
+                .transferring
+                .iter()
+                .take(MAX_ACTIVE_FILES)
+                .map(|file| ActiveFile {
+                    name: file.name.clone(),
+                    // A negative number means "unknown" for rclone.
+                    bytes: file.bytes.max(0) as u64,
+                    size: file.size.max(0) as u64,
+                })
+                .collect(),
         }
     }
 }
@@ -278,10 +307,47 @@ mod tests {
                 files: 2,
                 total_files: 9,
                 speed_bps: 2500,
-                eta_s: Some(3600)
+                eta_s: Some(3600),
+                active: Vec::new()
             }
         );
         assert_eq!(Progress::from(&Stats::default()).eta_s, None);
+    }
+
+    #[test]
+    fn progress_lists_a_few_active_files_and_clamps_unknown_sizes() {
+        use crate::rclone::TransferringFile;
+        let file = |name: &str, bytes: i64, size: i64| TransferringFile {
+            name: name.to_string(),
+            bytes,
+            size,
+        };
+        let mut transferring = vec![file("a.bin", 10, -1)];
+        for i in 0..10 {
+            transferring.push(file(&format!("f{i}"), 1, 2));
+        }
+        let stats = Stats {
+            transferring,
+            ..Stats::default()
+        };
+        let active = Progress::from(&stats).active;
+        assert_eq!(active.len(), MAX_ACTIVE_FILES);
+        assert_eq!(
+            active[0],
+            ActiveFile {
+                name: "a.bin".into(),
+                bytes: 10,
+                size: 0
+            }
+        );
+    }
+
+    #[test]
+    fn an_old_status_file_without_active_files_still_loads() {
+        let old =
+            r#"{"bytes":1,"total_bytes":2,"files":0,"total_files":1,"speed_bps":0,"eta_s":null}"#;
+        let progress: Progress = serde_json::from_str(old).unwrap();
+        assert!(progress.active.is_empty());
     }
 
     #[test]

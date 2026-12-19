@@ -43,7 +43,9 @@
     "journal": "Journal",
     "reconnect": "Se reconnecter",
     "files": "{done} / {total} fichiers",
-    "filesDone": "{done} fichiers"
+    "filesDone": "{done} fichiers",
+    "activeFile": "{percent} % de {size}",
+    "activeUnknown": "{sent} envoyés"
   },
   "errors": {
     "source_unavailable": "Le dossier source est absent, vide ou illisible. Le disque est-il monté ?",

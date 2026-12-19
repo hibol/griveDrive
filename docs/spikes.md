@@ -453,6 +453,21 @@ Non vérifié (à tester sur votre Cinnamon) :
 Limites connues :
 - Le bouton « Retour » de l'assistant déplace les boutons du pied de page.
 
+## Fichiers en cours de transfert (hors jalon)
+
+Sonde faite avec rclone 1.60.1 et le backend `local`, débit limité (`--bwlimit 20M`), `--use-json-log --stats 1s`.
+
+| Constat | Détail |
+|---|---|
+| `stats.transferring` | Tableau présent dans chaque ligne de stats **tant qu'un transfert est en cours**, **absent** sinon (dernière ligne, ou rien à envoyer). Un champ absent est donc normal (`#[serde(default)]`). |
+| Contenu d'une entrée | `name` (chemin relatif à la source, avec espaces, accents et crochets intacts), `bytes`, `size`, `percentage`, `speed`, `speedAvg`, `eta`, `group`. On ne garde que `name`, `bytes` et `size` ; le pourcentage est recalculé. |
+| Taille inconnue | rclone documente `-1`. Non observé ici ; les champs sont signés pour qu'une telle ligne ne devienne pas illisible (test avec une ligne **inventée**, signalée comme telle). |
+| Fréquence | Une mise à jour toutes les 5 s (`--stats 5s`), comme la progression globale. |
+
+Choix : au plus 5 fichiers (`MAX_ACTIVE_FILES`) dans `status.json`, champ `progress.active`. Un `status.json` plus ancien, sans ce champ, se relit sans erreur (test). Affichage : une ligne par fichier sous la barre de la carte du job.
+
+Vérifié de bout en bout : `cloudsave-cli run` sur un job `local` limité à 20 Mo/s ; `status.json` contient les 4 fichiers en cours avec des octets qui progressent d'un relevé à l'autre. **Non vérifié** : l'aspect de la liste dans la fenêtre (HiDPI, noms très longs) et le comportement sur Drive (le champ vient du moteur d'accounting de rclone, donc attendu identique).
+
 ## Reproduire les essais
 
 Les essais locaux n'ont besoin que de rclone. Dans un dossier temporaire :

@@ -43,7 +43,9 @@
     "journal": "Journal",
     "reconnect": "Reconnect",
     "files": "{done} / {total} files",
-    "filesDone": "{done} files"
+    "filesDone": "{done} files",
+    "activeFile": "{percent}% of {size}",
+    "activeUnknown": "{sent} sent"
   },
   "errors": {
     "source_unavailable": "The source folder is missing, empty or unreadable. Is the disk mounted?",

@@ -6,6 +6,20 @@
 
 use serde::Deserialize;
 
+/// One entry of the `transferring` list in rclone's stats: a file being sent
+/// right now. Verified with rclone 1.60.1 (docs/spikes.md): the list is absent
+/// when nothing is being transferred, and `name` is the path relative to the
+/// source.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct TransferringFile {
+    pub name: String,
+    pub bytes: i64,
+    /// Signed on purpose: rclone uses -1 when it does not know the size, and
+    /// an unsigned type would make the whole stats line unreadable.
+    pub size: i64,
+}
+
 /// The `stats` object rclone prints every `--stats` period.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -26,6 +40,8 @@ pub struct Stats {
     pub retry_error: bool,
     /// Only present when there are errors.
     pub last_error: Option<String>,
+    /// Files being transferred at this moment (absent when there are none).
+    pub transferring: Vec<TransferringFile>,
 }
 
 /// What one line of the log means for us.
@@ -157,6 +173,44 @@ mod tests {
     // and the milestone 1 probe), shortened where noted.
 
     const STATS_LINE: &str = r#"{"level":"info","msg":"\nTransferred: ...","source":"accounting/stats.go:482","stats":{"bytes":200012,"checks":0,"deletedDirs":0,"deletes":0,"elapsedTime":0.018,"errors":0,"eta":null,"fatalError":false,"renames":0,"retryError":false,"speed":2126887.9,"totalBytes":300000,"totalChecks":0,"totalTransfers":3,"transferTime":0,"transfers":2},"time":"2026-12-16T10:17:31.275227+01:00"}"#;
+
+    // Captured from rclone 1.60.1 with a throttled local copy (spikes.md,
+    // milestone 5 probe); the "msg" text is shortened. The second name has a
+    // space, an accent and brackets on purpose.
+    const STATS_WITH_FILES: &str = r#"{"level":"info","msg":"...","source":"accounting/stats.go:482","stats":{"bytes":21061632,"checks":0,"deletedDirs":0,"deletes":0,"elapsedTime":1.007803488,"errors":0,"eta":null,"fatalError":false,"renames":0,"retryError":false,"speed":0,"totalBytes":188743683,"totalChecks":0,"totalTransfers":4,"transferTime":0,"transferring":[{"bytes":10547200,"eta":null,"group":"global_stats","name":"big1.bin","percentage":16,"size":62914560,"speed":10552964.67,"speedAvg":0},{"bytes":10514432,"eta":null,"group":"global_stats","name":"sub/é [x].txt","percentage":16,"size":62914560,"speed":10520571.35,"speedAvg":0}],"transfers":0},"time":"2026-12-19T11:40:00.000000+01:00"}"#;
+
+    #[test]
+    fn reads_the_files_being_transferred() {
+        match parse_line(STATS_WITH_FILES) {
+            LogEvent::Stats(stats) => {
+                assert_eq!(stats.transferring.len(), 2);
+                assert_eq!(stats.transferring[0].name, "big1.bin");
+                assert_eq!(stats.transferring[0].bytes, 10547200);
+                assert_eq!(stats.transferring[0].size, 62914560);
+                assert_eq!(stats.transferring[1].name, "sub/é [x].txt");
+            }
+            other => panic!("expected stats, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_stats_line_without_the_list_has_no_active_files() {
+        match parse_line(STATS_LINE) {
+            LogEvent::Stats(stats) => assert!(stats.transferring.is_empty()),
+            other => panic!("expected stats, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_unknown_size_does_not_make_the_line_unreadable() {
+        // rclone reports -1 when it cannot know the size (invented line: the
+        // value is documented, not observed).
+        let line = r#"{"level":"info","msg":"x","stats":{"transferring":[{"name":"a","bytes":5,"size":-1}]}}"#;
+        match parse_line(line) {
+            LogEvent::Stats(stats) => assert_eq!(stats.transferring[0].size, -1),
+            other => panic!("expected stats, got {other:?}"),
+        }
+    }
 
     #[test]
     fn reads_a_stats_line() {

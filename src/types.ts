@@ -23,6 +23,13 @@ export type ErrorKindName =
   | "rclone"
   | "internal";
 
+export interface ActiveFile {
+  name: string;
+  bytes: number;
+  /** 0 when rclone does not know the size yet. */
+  size: number;
+}
+
 export interface Progress {
   bytes: number;
   total_bytes: number;
@@ -30,6 +37,8 @@ export interface Progress {
   total_files: number;
   speed_bps: number;
   eta_s: number | null;
+  /** Files being transferred right now (a few at most). */
+  active: ActiveFile[];
 }
 
 export interface LastResult {

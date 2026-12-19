@@ -18,3 +18,9 @@ export function formatDate(value: string | null, locale: string): string {
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 }
+
+/** Share of a file already sent, 0-100; `null` while its size is unknown. */
+export function transferPercent(bytes: number, size: number): number | null {
+  if (size <= 0) return null;
+  return Math.max(0, Math.min(100, Math.floor((bytes / size) * 100)));
+}

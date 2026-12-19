@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { formatBytes, formatDate } from "../format";
+import { formatBytes, formatDate, transferPercent } from "../format";
 import type { JobOverview } from "../types";
 
 const props = defineProps<{ job: JobOverview }>();
@@ -38,6 +38,14 @@ const progressText = computed(() => {
   const speed = progress.speed_bps > 0 ? ` · ${formatBytes(progress.speed_bps, locale.value)}/s` : "";
   return files + speed;
 });
+
+// One short line per file in transfer: "37% of 60 MB", or only what has been
+// sent while rclone does not know the size.
+function activeFileText(bytes: number, size: number): string {
+  const percent = transferPercent(bytes, size);
+  if (percent === null) return t("job.activeUnknown", { sent: formatBytes(bytes, locale.value) });
+  return t("job.activeFile", { percent, size: formatBytes(size, locale.value) });
+}
 </script>
 
 <template>
@@ -51,6 +59,12 @@ const progressText = computed(() => {
       <progress v-if="percent !== null" max="100" :value="percent"></progress>
       <progress v-else></progress>
       <span>{{ progressText }}</span>
+      <ul v-if="job.progress?.active?.length" class="active-files">
+        <li v-for="file in job.progress.active" :key="file.name">
+          <span class="name" :title="file.name">{{ file.name }}</span>
+          <span class="amount">{{ activeFileText(file.bytes, file.size) }}</span>
+        </li>
+      </ul>
     </div>
 
     <p v-if="job.last_error && job.state === 'error'" class="detail error">

@@ -8,7 +8,7 @@
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test": "node --test --experimental-strip-types src/exclusions.test.ts"
+    "test": "node --test --experimental-strip-types src/exclusions.test.ts src/format.test.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
